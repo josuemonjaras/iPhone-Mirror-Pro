@@ -13,6 +13,8 @@ iPhone Mirror Pro se distribuye bajo **GPL-3.0** (archivo `LICENSE`), porque inc
 | UsbDk 1.0.22 | github.com/daynix/UsbDk (Red Hat) | Apache-2.0 | Controlador externo que activa el modo de video |
 | WinUSB | Incluido en Windows | Microsoft | Controlador de la interfaz de video |
 
+Los textos completos están en la carpeta `Licencias` del programa y, en el código fuente, en `instalador/licencias`, `LICENSE` y `motor/third_party`.
+
 ## Cambios hechos al motor (diciembre de 2026)
 
 - `Transport/WinUsbTransport.*` (nuevo): transporte por WinUSB con ocho lecturas en cola.

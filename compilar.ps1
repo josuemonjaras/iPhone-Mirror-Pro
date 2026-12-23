@@ -16,7 +16,7 @@ Paso 'Aplicacion' { dotnet publish "$r\src\App\iPhoneMirrorPro.csproj" -c Releas
 Copy-Item "$Salida\motor\src\Core\iPhoneMirror.Core.dll", "$r\motor\third_party\libusb\bin\x64\libusb-1.0.dll", "$Salida\drv\IMPDriver.exe" $app
 New-Item -ItemType Directory -Force "$app\Licencias" | Out-Null
 Copy-Item "$r\LICENSE" "$app\Licencias\GPL-3.0.txt"; Copy-Item "$r\motor\third_party\libusb\COPYING" "$app\Licencias\libusb-LGPL-2.1.txt"
-Copy-Item "$r\AVISOS.md", "$r\motor\THIRD_PARTY_NOTICES.md" "$app\Licencias"; Copy-Item "$r\LEEME.md" $app
+Copy-Item "$r\AVISOS.md", "$r\motor\THIRD_PARTY_NOTICES.md", "$r\instalador\licencias\*" "$app\Licencias"; Copy-Item "$r\LEEME.md" $app
 Paso 'Codigo fuente' { & "$env:SystemRoot\System32\tar.exe" -a -c -f "$app\codigo-fuente.zip" -C $r LICENSE LEEME.md AVISOS.md compilar.ps1 src/App src/Driver motor instalador }
 if ($Iscc) { Paso 'Instalador' { & $Iscc /Qp "/DApp=$app" "/DUsbDk=$UsbDk" "/O$r\dist" "$r\instalador\iPhoneMirrorPro.iss" } }
 Write-Host "Listo: $app\iPhoneMirrorPro.exe"
