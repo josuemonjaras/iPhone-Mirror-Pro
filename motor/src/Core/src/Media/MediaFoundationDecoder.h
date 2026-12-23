@@ -204,6 +204,9 @@ public:
         std::span<const std::uint8_t> length_prefixed_sample,
         std::int64_t timestamp_100ns, std::int64_t duration_100ns);
     [[nodiscard]] std::vector<DecodedFrame> drain();
+    // Entrega el cuadro cuya lectura desde la GPU estaba aplazada, sin tocar
+    // el estado del decodificador.
+    void take_pending_readback(std::vector<DecodedFrame>& frames);
     void flush();
     void set_bundled_h264_frame_buffer_pool(std::shared_ptr<Nv12FrameBufferPool> pool) noexcept;
     void set_bundled_h264_output_limited(bool enabled) noexcept;

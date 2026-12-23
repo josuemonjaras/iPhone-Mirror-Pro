@@ -40,7 +40,6 @@ Registros técnicos, sin contenido del iPhone: `%LOCALAPPDATA%\iPhoneMirrorPro`.
 ## Límites conocidos
 
 - **Contenido con DRM** (Netflix y similares): iOS lo envía en negro. No se intenta evitar.
-- **Hora 9:41 en la barra de estado**: la pone iOS en el modo de captura por USB. El modo alternativo muestra otra señal, pero obliga a decodificar por CPU y bajó a unos 16 FPS.
 - **Llamadas**: iOS corta el audio por USB durante una llamada. La app vuelve a pedirlo después.
 - **Teléfono en vertical**: en un monitor horizontal quedan bandas negras con el modo Ajustar.
 - No permite controlar el iPhone desde el PC.

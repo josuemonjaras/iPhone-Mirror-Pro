@@ -2272,6 +2272,10 @@ std::vector<DecodedFrame> MediaFoundationVideoDecoder::drain() {
     return impl_->drain();
 }
 
+void MediaFoundationVideoDecoder::take_pending_readback(std::vector<DecodedFrame>& frames) {
+    impl_->drain_readback(frames);
+}
+
 void MediaFoundationVideoDecoder::flush() {
     impl_->flush();
 }

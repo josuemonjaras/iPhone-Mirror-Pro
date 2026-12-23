@@ -29,7 +29,7 @@
     <TextBlock Style="{StaticResource H}" Text="Atajos"/>
     <TextBlock Style="{StaticResource N}" Text="F11 o doble clic: pantalla completa  ·  Esc: salir  ·  M: silenciar  ·  ↑ ↓: volumen  ·  Ctrl+1 / Ctrl+2: monitor  ·  Ctrl+R: reconectar"/>
     <TextBlock Style="{StaticResource H}" Text="Acerca de"/>
-    <TextBlock Style="{StaticResource N}" Text="iPhone Mirror Pro 1.0.0. Todo se procesa en este PC: no usa Internet, no recopila datos y no guarda imagen ni sonido. Software libre bajo licencia GPL-3.0; incluye el motor de iPhoneMirror (RayrenSX) y libusb."/>
+    <TextBlock Style="{StaticResource N}" Text="iPhone Mirror Pro 1.0.1. Todo se procesa en este PC: no usa Internet, no recopila datos y no guarda imagen ni sonido. Software libre bajo licencia GPL-3.0; incluye el motor de iPhoneMirror (RayrenSX) y libusb."/>
     <Button x:Name="Folder" Content="Abrir carpeta de registros" HorizontalAlignment="Left" Margin="0,4"/>
   </StackPanel></ScrollViewer>
 </Window>

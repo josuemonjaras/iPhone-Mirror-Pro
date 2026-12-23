@@ -5,7 +5,7 @@ Aplicación de escritorio para duplicar la pantalla del iPhone y reproducir su a
 ## Instalación
 
 1. Instala Dispositivos Apple y conecta el iPhone desbloqueado con un cable USB de datos. Acepta la solicitud de confianza en el teléfono.
-2. Descarga [iPhoneMirrorPro-1.0.0-x64.exe](https://github.com/josuemonjaras/iPhone-Mirror-Pro/releases/download/v1.0.0/iPhoneMirrorPro-1.0.0-x64.exe) y verifica su SHA-256 con [SHA256SUMS.txt](https://github.com/josuemonjaras/iPhone-Mirror-Pro/releases/download/v1.0.0/SHA256SUMS.txt).
+2. Descarga [iPhoneMirrorPro-1.0.1-x64.exe](https://github.com/josuemonjaras/iPhone-Mirror-Pro/releases/download/v1.0.1/iPhoneMirrorPro-1.0.1-x64.exe) y verifica su SHA-256 con [SHA256SUMS.txt](https://github.com/josuemonjaras/iPhone-Mirror-Pro/releases/download/v1.0.1/SHA256SUMS.txt).
 3. Ejecuta el instalador. El motor requiere UsbDk y WinUSB en la interfaz de video. La instalación de controladores puede solicitar permisos de administrador.
 4. Cierra otras aplicaciones de duplicación y abre iPhone Mirror Pro. Si solicita asignar WinUSB, considera que puede afectar el uso compartido de Internet por cable. Puedes restaurar el controlador de Apple desde Ajustes.
 

@@ -16,7 +16,8 @@ iPhone Mirror Pro se distribuye bajo **GPL-3.0** (archivo `LICENSE`), porque inc
 ## Cambios hechos al motor (diciembre de 2026)
 
 - `Transport/WinUsbTransport.*` (nuevo): transporte por WinUSB con ocho lecturas en cola.
-- `Capture/CaptureSession.*`: uso preferente de WinUSB, error -2120 cuando falta el controlador y vuelta al modo USB normal.
+- `Capture/CaptureSession.*`: uso preferente de WinUSB, error -2120 cuando falta el controlador y vuelta al modo USB normal. Barra de estado real (hora, señal y batería) en lugar de la de demostración. La pantalla quieta ya no provoca reconexiones.
+- `Media/MediaFoundationDecoder.*`: entrega inmediata de la última imagen cuando no hay cola.
 - `Audio/WasapiRenderer.*`: elección de la salida de audio.
 - `Renderer/D3D11PreviewRenderer.*`: modos rellenar y estirar, y mejor nitidez al reducir la imagen.
 - `CoreApi.*`: `im_set_audio_output_device` e `im_session_set_window_scaling`.

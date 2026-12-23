@@ -1027,7 +1027,9 @@ UsbDisplayConfiguration make_usb_display_configuration(UsbProjectionMode mode,
     auto& options = configuration.session_options;
     switch (mode) {
     case UsbProjectionMode::Demo:
-        options.demo_mode = true;
+        // Sin "Valeria", iOS conserva la hora, la señal y la batería reales.
+        // Pedir el tamaño exacto del panel mantiene la resolución nativa en 4:2:0.
+        options.demo_mode = false;
         options.requested_width = native_width;
         options.requested_height = native_height;
         break;
@@ -2169,6 +2171,14 @@ void CaptureSession::run(std::stop_token stop_token) noexcept {
                     if (!decoded_by_replacement) {
                         decoded_frames = video_decoder->decode(
                             encoded_sample, timestamp_100ns, duration_100ns);
+                        // Con la pantalla quieta puede no llegar otro cuadro: sin
+                        // cola pendiente, el actual se entrega ya. Con cola se
+                        // mantiene la lectura solapada para no atrasarse.
+                        const bool caught_up = [&] {
+                            std::scoped_lock lock(video_queue_mutex);
+                            return video_queue.empty();
+                        }();
+                        if (caught_up) video_decoder->take_pending_readback(decoded_frames);
                     }
                     const auto observed_runtime_mode = decoder_runtime_mode(
                         video_decoder->decoder_acceleration());
@@ -2745,7 +2755,8 @@ void CaptureSession::run(std::stop_token stop_token) noexcept {
                 std::chrono::milliseconds(2500)) return;
             if (!fast_stream_reconnect_gate.request_for_silence(
                     video_silence_watchdog.silence_duration(now),
-                    media_silence_watchdog.silence_duration(now), native_airplay)) return;
+                    // Sin "Valeria", iOS no envía cuadros mientras la pantalla está quieta.
+                    media_silence_watchdog.silence_duration(now), !session_options.demo_mode)) return;
             fast_stream_reconnect_requested.store(true, std::memory_order_release);
             {
                 std::scoped_lock lock(mutex_);
