@@ -2,11 +2,13 @@
 
 Aplicación de escritorio para duplicar la pantalla del iPhone y reproducir su audio por USB en Windows 11 x64. La transmisión es local. No requiere Wi-Fi.
 
+> Proyecto independiente. No está afiliado a Apple Inc. ni cuenta con su aprobación o patrocinio. iPhone y Apple son marcas de Apple Inc.
+
 ## Instalación
 
 1. Instala Dispositivos Apple y conecta el iPhone desbloqueado con un cable USB de datos. Acepta la solicitud de confianza en el teléfono.
 2. Descarga [iPhoneMirrorPro-1.0.3-x64.exe](https://github.com/josuemonjaras/iPhone-Mirror-Pro/releases/download/v1.0.3/iPhoneMirrorPro-1.0.3-x64.exe) y verifica su SHA-256 con [SHA256SUMS.txt](https://github.com/josuemonjaras/iPhone-Mirror-Pro/releases/download/v1.0.3/SHA256SUMS.txt).
-3. Ejecuta el instalador. El motor requiere UsbDk y WinUSB en la interfaz de video. La instalación de controladores puede solicitar permisos de administrador.
+3. Ejecuta el instalador. El motor requiere UsbDk y WinUSB en la interfaz de video. La instalación de controladores puede solicitar permisos de administrador. El instalador no tiene firma digital, así que Windows puede mostrar una advertencia.
 4. Cierra otras aplicaciones de duplicación y abre iPhone Mirror Pro. Si solicita asignar WinUSB, considera que puede afectar el uso compartido de Internet por cable. Puedes restaurar el controlador de Apple desde Ajustes.
 
 ## Uso
@@ -29,5 +31,5 @@ Para compilar, usa una consola de herramientas nativas x64 de Visual Studio con 
 
 ## Licencia y procedencia
 
-[GPL-3.0-only](LICENSE). El motor adapta [RayrenSX/iPhoneMirror](https://github.com/RayrenSX/iPhoneMirror/tree/e3005169bb236892a3b7e654056db53e33facba5). Consulta [los cambios y créditos](AVISOS.md) y [las licencias de terceros](motor/THIRD_PARTY_NOTICES.md).
+[GPL-3.0-only](LICENSE). El motor adapta [RayrenSX/iPhoneMirror](https://github.com/RayrenSX/iPhoneMirror/tree/e3005169bb236892a3b7e654056db53e33facba5). Consulta [los cambios y créditos](AVISOS.md) y [las licencias de terceros](motor/THIRD_PARTY_NOTICES.md), con los textos de UsbDk y .NET en [instalador/licencias](instalador/licencias).
 
