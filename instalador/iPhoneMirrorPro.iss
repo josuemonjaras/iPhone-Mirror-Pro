@@ -1,0 +1,46 @@
+; iPhone Mirror Pro - instalador por usuario (sin permisos de administrador)
+#ifndef App
+  #error Usa compilar.ps1 -Iscc
+#endif
+[Setup]
+AppId={{7D5A0B1C-3E64-4F0B-9B57-6C1E2A90D4F1}
+AppName=iPhone Mirror Pro
+AppVersion=1.0.0
+AppPublisher=iPhone Mirror Pro
+DefaultDirName={autopf}\iPhone Mirror Pro
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+MinVersion=10.0.19041
+OutputBaseFilename=iPhoneMirrorPro-1.0.0-x64
+SetupIconFile=..\src\App\app.ico
+UninstallDisplayIcon={app}\iPhoneMirrorPro.exe
+LicenseFile=..\LICENSE
+Compression=lzma2/max
+SolidCompression=yes
+WizardStyle=modern
+CloseApplications=yes
+[Languages]
+Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
+[Tasks]
+Name: "escritorio"; Description: "Crear un acceso directo en el escritorio"
+Name: "usbdk"; Description: "Instalar UsbDk 1.0.22 de Red Hat (necesario para activar la pantalla por USB; pide permiso de administrador)"; Check: FaltaUsbDk
+[Files]
+Source: "{#App}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
+#if UsbDk != ""
+Source: "{#UsbDk}"; DestDir: "{tmp}"; DestName: "UsbDk.msi"; Flags: deleteafterinstall; Tasks: usbdk
+#endif
+[Icons]
+Name: "{autoprograms}\iPhone Mirror Pro"; Filename: "{app}\iPhoneMirrorPro.exe"
+Name: "{autodesktop}\iPhone Mirror Pro"; Filename: "{app}\iPhoneMirrorPro.exe"; Tasks: escritorio
+[Run]
+#if UsbDk != ""
+Filename: "msiexec.exe"; Parameters: "/i ""{tmp}\UsbDk.msi"" /passive /norestart"; Verb: runas; Flags: shellexec waituntilterminated; Tasks: usbdk; StatusMsg: "Instalando UsbDk..."
+#endif
+Filename: "{app}\iPhoneMirrorPro.exe"; Description: "Abrir iPhone Mirror Pro"; Flags: nowait postinstall skipifsilent
+[Code]
+function FaltaUsbDk: Boolean;
+begin
+  Result := not RegKeyExists(HKLM, 'SYSTEM\CurrentControlSet\Services\UsbDk');
+end;

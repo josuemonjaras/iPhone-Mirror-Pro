@@ -1,0 +1,36 @@
+<Window x:Class="IMP.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="clr-namespace:IMP"
+        Title="iPhone Mirror Pro" Width="460" Height="780" MinWidth="440" MinHeight="420" Background="Black" WindowStartupLocation="Manual" FontFamily="Segoe UI Variable Text, Segoe UI" UseLayoutRounding="True" Icon="app.ico">
+  <Grid x:Name="Root">
+    <Grid.RowDefinitions><RowDefinition x:Name="TitleRow" Height="40"/><RowDefinition/></Grid.RowDefinitions>
+    <Grid x:Name="TitleBar" Background="#141416">
+      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <StackPanel Orientation="Horizontal" Margin="14,0,8,0" VerticalAlignment="Center">
+        <Ellipse x:Name="UsbDot" Width="8" Height="8" Fill="#636366" Margin="0,0,8,0" VerticalAlignment="Center"/>
+        <TextBlock x:Name="UsbText" Text="USB" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Dim}" Margin="0,0,10,0"/>
+        <TextBlock x:Name="DeviceText" Text="iPhone Mirror Pro" FontSize="12.5" Foreground="{StaticResource Text}" TextTrimming="CharacterEllipsis" MaxWidth="190"/>
+        <TextBlock x:Name="BatteryIcon" FontFamily="{StaticResource Icons}" FontSize="15" Foreground="{StaticResource Dim}" Margin="12,1,4,0"/>
+        <TextBlock x:Name="BatteryText" FontSize="12" Foreground="{StaticResource Dim}"/>
+      </StackPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal">
+        <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" Click="Minimize_Click" AutomationProperties.Name="Minimizar"/>
+        <Button x:Name="MaxButton" Style="{StaticResource CaptionButton}" Content="&#xE922;" Click="Maximize_Click" AutomationProperties.Name="Maximizar"/>
+        <Button Style="{StaticResource CaptionButton}" Content="&#xE8BB;" Click="Close_Click" AutomationProperties.Name="Cerrar"/>
+      </StackPanel>
+    </Grid>
+    <Grid x:Name="Stage" Grid.Row="1" Background="Black">
+      <l:VideoHost x:Name="Video" Visibility="Hidden"/>
+      <Grid x:Name="Panel" Background="#0B0B0D">
+        <StackPanel VerticalAlignment="Center" MaxWidth="400" Margin="28,0,28,60">
+          <Grid Width="96" Height="96" Margin="0,0,0,26">
+            <Border CornerRadius="28" Background="{StaticResource Card}"/>
+            <TextBlock x:Name="PanelIcon" Text="&#xE8EA;" FontFamily="{StaticResource Icons}" FontSize="42" Foreground="{StaticResource Accent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Grid>
+          <TextBlock x:Name="PanelTitle" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource Text}" TextWrapping="Wrap" TextAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+          <TextBlock x:Name="PanelText" FontSize="14" Foreground="{StaticResource Dim}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,12,0,0" LineHeight="21"/>
+          <ProgressBar x:Name="Busy" IsIndeterminate="True" Height="3" Width="150" Margin="0,24,0,0" Foreground="{StaticResource Accent}" Background="#26FFFFFF" BorderThickness="0"/>
+          <Button x:Name="PanelButton" Style="{StaticResource Pill}" HorizontalAlignment="Center" Margin="0,26,0,0" Click="PanelButton_Click"/>
+        </StackPanel>
+      </Grid>
+    </Grid>
+  </Grid>
+</Window>

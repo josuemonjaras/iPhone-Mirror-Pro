@@ -1,0 +1,8 @@
+/dist/
+/build/
+.vs/
+**/obj/
+/src/**/bin/
+*.user
+*.log
+.env

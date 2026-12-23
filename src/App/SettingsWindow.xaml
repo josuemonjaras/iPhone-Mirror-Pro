@@ -1,0 +1,35 @@
+<Window x:Class="IMP.SettingsWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Ajustes — iPhone Mirror Pro" Width="560" Height="720" MinWidth="480" MinHeight="420" ThemeMode="Dark" WindowStartupLocation="CenterOwner" ShowInTaskbar="False" FontSize="14" Icon="app.ico">
+  <Window.Resources>
+    <Style x:Key="H" TargetType="TextBlock"><Setter Property="FontSize" Value="17"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Margin" Value="0,22,0,8"/></Style>
+    <Style x:Key="Row" TargetType="DockPanel"><Setter Property="Margin" Value="0,5"/><Setter Property="LastChildFill" Value="False"/></Style>
+    <Style x:Key="L" TargetType="TextBlock"><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Width" Value="200"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+    <Style x:Key="N" TargetType="TextBlock"><Setter Property="FontSize" Value="12.5"/><Setter Property="Opacity" Value=".7"/><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Margin" Value="0,2,0,6"/></Style>
+  </Window.Resources>
+  <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="26,4,26,26">
+    <TextBlock Style="{StaticResource H}" Text="Imagen"/>
+    <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource L}" Text="Calidad de imagen"/><ComboBox x:Name="Quality" Width="280"><ComboBoxItem>Máxima (resolución del iPhone)</ComboBoxItem><ComboBoxItem>Alta (hasta 1920 píxeles)</ComboBoxItem><ComboBoxItem>Media (hasta 1280 píxeles)</ComboBoxItem></ComboBox></DockPanel>
+    <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource L}" Text="Cuadros por segundo"/><ComboBox x:Name="Fps" Width="280"><ComboBoxItem>60 FPS</ComboBoxItem><ComboBoxItem>30 FPS (menos consumo)</ComboBoxItem></ComboBox></DockPanel>
+    <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource L}" Text="Modo de escalado"/><ComboBox x:Name="Scaling" Width="280"/></DockPanel>
+    <CheckBox x:Name="Hardware" Content="Aceleración por hardware (GPU)" Margin="0,8"/>
+    <TextBlock Style="{StaticResource H}" Text="Sonido"/>
+    <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource L}" Text="Salida de audio"/><ComboBox x:Name="Output" Width="280"/></DockPanel>
+    <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource L}" Text="Volumen"/><Slider x:Name="Vol" Width="230" Maximum="1" LargeChange=".05" VerticalAlignment="Center"/><TextBlock x:Name="VolText" Width="50" TextAlignment="Right" VerticalAlignment="Center"/></DockPanel>
+    <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource L}" Text="Reserva de audio"/><ComboBox x:Name="Buffer" Width="280"><ComboBoxItem>Baja latencia</ComboBoxItem><ComboBoxItem>Normal</ComboBoxItem><ComboBoxItem>Alta (si se oyen cortes)</ComboBoxItem></ComboBox></DockPanel>
+    <CheckBox x:Name="Sync" Content="Sincronizar audio y video automáticamente" Margin="0,8"/>
+    <TextBlock Style="{StaticResource H}" Text="Inicio y pantalla"/>
+    <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource L}" Text="Monitor predeterminado"/><ComboBox x:Name="Monitor" Width="280"/></DockPanel>
+    <CheckBox x:Name="Auto" Content="Conectar automáticamente el iPhone" Margin="0,4"/>
+    <CheckBox x:Name="Full" Content="Iniciar en pantalla completa" Margin="0,4"/>
+    <CheckBox x:Name="Stats" Content="Mostrar estadísticas sobre la imagen" Margin="0,4"/>
+    <CheckBox x:Name="Remember" Content="Recordar mis preferencias" Margin="0,4"/>
+    <TextBlock Style="{StaticResource H}" Text="Controlador USB"/>
+    <TextBlock Style="{StaticResource N}" Text="Para recibir la pantalla, la interfaz de video del iPhone usa WinUSB, incluido en Windows. Puedes devolverla a Apple, por ejemplo para compartir Internet por USB; después habrá que asignarla otra vez para ver la pantalla."/>
+    <Button x:Name="Restore" Content="Restaurar controlador de Apple" HorizontalAlignment="Left" Margin="0,4"/>
+    <TextBlock Style="{StaticResource H}" Text="Atajos"/>
+    <TextBlock Style="{StaticResource N}" Text="F11 o doble clic: pantalla completa  ·  Esc: salir  ·  M: silenciar  ·  ↑ ↓: volumen  ·  Ctrl+1 / Ctrl+2: monitor  ·  Ctrl+R: reconectar"/>
+    <TextBlock Style="{StaticResource H}" Text="Acerca de"/>
+    <TextBlock Style="{StaticResource N}" Text="iPhone Mirror Pro 1.0.0. Todo se procesa en este PC: no usa Internet, no recopila datos y no guarda imagen ni sonido. Software libre bajo licencia GPL-3.0; incluye el motor de iPhoneMirror (RayrenSX) y libusb."/>
+    <Button x:Name="Folder" Content="Abrir carpeta de registros" HorizontalAlignment="Left" Margin="0,4"/>
+  </StackPanel></ScrollViewer>
+</Window>
