@@ -5,7 +5,7 @@
 [Setup]
 AppId={{7D5A0B1C-3E64-4F0B-9B57-6C1E2A90D4F1}
 AppName=iPhone Mirror Pro
-AppVersion=1.0.1
+AppVersion=1.0.2
 AppPublisher=iPhone Mirror Pro
 DefaultDirName={autopf}\iPhone Mirror Pro
 DisableProgramGroupPage=yes
@@ -13,7 +13,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.19041
-OutputBaseFilename=iPhoneMirrorPro-1.0.1-x64
+OutputBaseFilename=iPhoneMirrorPro-1.0.2-x64
 SetupIconFile=..\src\App\app.ico
 UninstallDisplayIcon={app}\iPhoneMirrorPro.exe
 LicenseFile=..\LICENSE

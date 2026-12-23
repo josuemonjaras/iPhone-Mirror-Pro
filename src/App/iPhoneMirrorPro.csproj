@@ -13,7 +13,7 @@
     <RootNamespace>IMP</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <Product>iPhone Mirror Pro</Product>
     <AssemblyTitle>iPhone Mirror Pro</AssemblyTitle>
     <Copyright>GPL-3.0-only</Copyright>

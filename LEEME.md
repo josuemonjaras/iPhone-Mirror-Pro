@@ -41,6 +41,7 @@ Registros técnicos, sin contenido del iPhone: `%LOCALAPPDATA%\iPhoneMirrorPro`.
 
 - **Contenido con DRM** (Netflix y similares): iOS lo envía en negro. No se intenta evitar.
 - **Llamadas**: iOS corta el audio por USB durante una llamada. La app vuelve a pedirlo después.
+- **Pantalla quieta al conectar**: iOS no envía imagen hasta que algo se mueve; desliza la pantalla del iPhone.
 - **Teléfono en vertical**: en un monitor horizontal quedan bandas negras con el modo Ajustar.
 - No permite controlar el iPhone desde el PC.
 

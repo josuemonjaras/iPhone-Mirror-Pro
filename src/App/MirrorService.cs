@@ -150,7 +150,7 @@ sealed class MirrorService(Settings settings, nint video)
 
     void Open(string udid)
     {
-        _manual = false; Set(Phase.Conectando, "Conectando…", "Mantén el iPhone desbloqueado."); _peak = 0; _audioSeq = 0; _streamingSince = 0; _lastFrames = 0; _audioPackets = 0; _audioSeen = _audioNext = 0; _audioTries = 0; _released = false;
+        _manual = false; Set(Phase.Conectando, "Conectando…", "Mantén el iPhone desbloqueado."); _peak = 0; _audioSeq = 0; _streamingSince = 0; _lastFrames = 0; _audioPackets = 0; _audioSeen = _audioNext = 0; _audioTries = 0; _released = false; _turns = -1; _orientation = 1; _orientationNext = 0;
         var o = new CaptureOptions { Size = (uint)Marshal.SizeOf<CaptureOptions>(), Api = Core.Api, Fps = (uint)_s.MaxFps, PlayAudio = _s.Muted ? 0 : 1, Volume = Gain, Decoder = _s.HardwareDecode ? 0u : 2u, Color = 1 };
         (o.Width, o.Height) = Limit;
         var r = Core.im_session_create(udid, ref o, out var h);
@@ -176,6 +176,7 @@ sealed class MirrorService(Settings settings, nint video)
     }
     static void Check(int r, string what) { if (r != 0) Log.Write($"{what}={r} {Core.LastError}"); }
 
+    const string Waiting = "Desliza la pantalla del iPhone";
     ulong _lastFrames; long _frameAt;
     void Watch()
     {
@@ -185,17 +186,22 @@ sealed class MirrorService(Settings settings, nint video)
         if (s.State != CaptureState.Streaming || s.VideoFrames == 0)
         {
             var t = s.State switch { CaptureState.ActivatingUsb => "Activando la pantalla por USB…", CaptureState.WaitingForDevice => "Esperando al iPhone…", _ => "Recibiendo imagen…" };
+            // Con la pantalla quieta iOS no manda ni el primer cuadro hasta que algo cambia en ella.
+            if (s.State == CaptureState.Streaming && s.AudioPackets > 300) { if (_snap.Title != Waiting) Set(Phase.Conectando, Waiting, "Está conectado, pero solo envía imagen cuando algo se mueve en su pantalla."); return; }
             if (t != _snap.Title) Set(Phase.Conectando, t, "Mantén el iPhone desbloqueado."); return;
         }
         if (_streamingSince == 0) { _streamingSince = _frameAt = Now; _lastLog = Now; }
         if (s.VideoFrames != _lastFrames) { _lastFrames = s.VideoFrames; _frameAt = Now; }
         if (Now - _streamingSince > 10000) _failures = 0;
         MeasureAudio(); ReviveAudio(s.AudioPackets);
+        if (Now - _streamingSince > 1000) WatchOrientation(); Rotate(s.Width, s.Height);
         if (_snap.Phase == Phase.Transmitiendo && Now - _snapAt < 500) return; _snapAt = Now;
         if (Now - _streamingSince > 2500) ReadBattery();
         var v = new VideoOutputStatus { Size = (uint)Marshal.SizeOf<VideoOutputStatus>(), Api = Core.Api }; Core.im_session_get_video_output_status(_h, 0, ref v);
         uint w = s.Width, h = s.Height; if (Core.im_session_try_get_latest_video_size(_h, out var lw, out var lh) == 0 && lw > 0) { w = lw; h = lh; }
         if (w == 0) return;
+        // iOS manda el lienzo en vertical aunque el iPhone esté en horizontal; si algún día llega ya girado, no se toca.
+        if (h > w && (Turns & 1) == 1) (w, h) = (h, w);
         var shown = Core.im_session_preview_rate(_h, _hwnd, out _, out _);
         if (_snap.Phase != Phase.Transmitiendo) Log.Write($"estado=Transmitiendo {w}x{h}");
         else if (w != _snap.Width || h != _snap.Height) Log.Write($"cambio de tamaño {_snap.Width}x{_snap.Height} -> {w}x{h}");
@@ -205,6 +211,27 @@ sealed class MirrorService(Settings settings, nint video)
         Changed?.Invoke(_snap);
     }
     long _snapAt;
+
+    volatile int _orientation = 1; volatile bool _orientationBusy; int _turns = -1; long _orientationNext; bool _orientationFailed;
+    /// <summary>Cuartos de vuelta en el sentido del reloj que enderezan la imagen.</summary>
+    int Turns => _orientation switch { 2 => 2, 3 => 3, 4 => 1, _ => 0 };
+    void Rotate(uint w, uint h)
+    {
+        var t = w > h ? 0 : Turns; if (t == _turns) return;
+        var r = Core.im_session_set_window_rotation(_h, _hwnd, t); if (r != 0) { Check(r, "giro"); return; }
+        // Con la pantalla quieta no llegan cuadros: hay que redibujar el último ya girado.
+        _turns = t; _snapAt = 0; Core.im_session_force_preview_refresh(_h, _hwnd); Log.Write($"orientacion={_orientation} giro={t}");
+    }
+    void WatchOrientation()
+    {
+        if (_orientationBusy || Now < _orientationNext || _dev is not { } d) return; _orientationBusy = true; var h = _h;
+        new Thread(() =>
+        {
+            try { Lockdown.WatchOrientation(d.Udid, () => !_quit && _h == h, o => { if (o is >= 1 and <= 4) _orientation = o; _orientationFailed = false; }); }
+            catch (Exception e) { if (!_orientationFailed && _h == h) Log.Write("orientacion no disponible, se reintenta: " + e.GetBaseException().Message); _orientationFailed = true; }
+            finally { _orientationNext = Now + 2000; _orientationBusy = false; }
+        }) { IsBackground = true, Name = "Orientacion" }.Start();
+    }
 
     /// <summary>
     /// Una llamada detiene el reloj de audio de iOS y, al colgar, el iPhone no lo reanuda solo.

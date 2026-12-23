@@ -55,6 +55,7 @@ static class Core
     [DllImport(D, CallingConvention = C)] public static extern int im_session_get_video_output_status(ulong h, nint hwnd, ref VideoOutputStatus s);
     [DllImport(D, CallingConvention = C)] public static extern int im_session_attach_preview(ulong h, nint hwnd);
     [DllImport(D, CallingConvention = C)] public static extern void im_session_detach_preview(ulong h, nint hwnd);
+    [DllImport(D, CallingConvention = C)] public static extern int im_session_set_window_rotation(ulong h, nint hwnd, int quarterTurns);
     [DllImport(D, CallingConvention = C)] public static extern int im_session_set_video_preferences(ulong h, uint w, uint he, uint fps);
     [DllImport(D, CallingConvention = C)] public static extern double im_session_preview_rate(ulong h, nint hwnd, out uint mode, out uint target);
     [DllImport(D, CallingConvention = C)] public static extern int im_session_set_pipeline_preferences(ulong h, uint decoder, uint color);
