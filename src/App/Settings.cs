@@ -20,6 +20,10 @@ sealed class Settings
     public bool StartFullscreen { get; set; }
     public bool AutoConnect { get; set; } = true;
     public bool ShowStats { get; set; }
+    public bool Control { get; set; }             // mover el iPhone con el ratón
+    public PhoneKeys PhoneKeys { get; set; }      // teclado elegido en el iPhone; "Otro" envía las teclas por posición
+    public bool ControlOnline { get; set; }       // permiso para pedir a Apple la firma del componente
+    public bool KeepDriver { get; set; } = true;  // al asignar WinUSB, crear la tarea que lo mantiene
     public bool Remember { get; set; } = true;
 
     public static string Folder { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "iPhoneMirrorPro");
@@ -33,6 +37,7 @@ sealed class Settings
             s.Volume = double.IsFinite(s.Volume) ? Math.Clamp(s.Volume, 0, 1) : 1;
             s.Quality = Math.Clamp(s.Quality, 0, 2); s.AudioBuffer = Math.Clamp(s.AudioBuffer, 1, 3);
             if (s.MaxFps is not (30 or 60)) s.MaxFps = 60;
+            if (!Enum.IsDefined(s.PhoneKeys)) s.PhoneKeys = PhoneKeys.Latinoamerica;
             if (!Enum.IsDefined(s.Scale)) s.Scale = ScaleMode.Ajustar;
             return s;
         }

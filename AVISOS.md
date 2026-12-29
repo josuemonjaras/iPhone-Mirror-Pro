@@ -11,6 +11,9 @@ iPhone Mirror Pro se distribuye bajo **GPL-3.0** (archivo `LICENSE`), porque inc
 | Cabeceras ONNX Runtime | Microsoft | MIT | Solo para compilar; función no usada |
 | .NET 10 y WPF | Microsoft | MIT | Incluidos en la carpeta del programa |
 | UsbDk 1.0.22 | github.com/daynix/UsbDk (Red Hat) | Apache-2.0 | Controlador externo que activa el modo de video |
+| pymobiledevice3 11.84.0 y sus dependencias | github.com/doronz88/pymobiledevice3 | GPL-3.0 y otras compatibles (`Licencias/control-python.txt`) | Control con el ratón: envía los toques por USB. Sin modificar |
+| Python 3.11 | python.org | PSF-2.0 | Ejecuta `IMPControl.exe`, empaquetado con PyInstaller |
+| Imagen de desarrollador de iOS | Apple | Apple | **No se incluye**: se descarga, con permiso, al activar el control |
 | WinUSB | Incluido en Windows | Microsoft | Controlador de la interfaz de video |
 
 Los textos completos están en la carpeta `Licencias` del programa y, en el código fuente, en `instalador/licencias`, `LICENSE` y `motor/third_party`.

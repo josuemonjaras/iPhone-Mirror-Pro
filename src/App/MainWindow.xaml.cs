@@ -17,19 +17,23 @@ public partial class MainWindow : Window
     readonly DispatcherTimer _idle = new() { Interval = TimeSpan.FromMilliseconds(200) }, _save = new() { Interval = TimeSpan.FromMilliseconds(600) };
     nint _hwnd; bool _full, _wantFull, _closing, _stopped, _menu, _moving; Win.WINDOWPLACEMENT _before; string? _fullDevice;
     Win.POINT _mouse; long _movedAt; uint _w, _h; SettingsWindow? _settings;
+    readonly ControlService _c; bool _bar, _online; int _controlTries; long _controlRetry; readonly DispatcherTimer _wheel = new() { Interval = TimeSpan.FromMilliseconds(12) }; Point _wheelAt; double _wheelTo; long _wheelSeen;
 
     internal MainWindow(Settings s, bool full)
     {
-        _s = s; _wantFull = full || s.StartFullscreen; InitializeComponent(); Chrome();
+        _s = s; _c = new(ControlChanged) { Layout = s.PhoneKeys, Missing = c => _o.Say($"El teclado del iPhone no tiene «{c}»") }; _wantFull = full || s.StartFullscreen; InitializeComponent(); Chrome();
         SourceInitialized += OnReady; Loaded += OnLoaded;
         LocationChanged += (_, _) => Follow(); SizeChanged += (_, _) => Follow(); StateChanged += (_, _) => { Root.Margin = WindowState == WindowState.Maximized && !_full ? new(7) : new(0); MaxButton.Content = WindowState == WindowState.Maximized ? "\uE923" : "\uE922"; Follow(); };
-        PreviewKeyDown += Keys_Down; MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 2 && e.GetPosition(Stage).Y >= 0) { ToggleFull(); e.Handled = true; } };
+        PreviewKeyDown += Keys_Down; MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 2 && !_c.Ready && e.GetPosition(Stage).Y >= 0) { ToggleFull(); e.Handled = true; } };
         _idle.Tick += (_, _) => Idle(); _save.Tick += (_, _) => { _save.Stop(); _s.Save(); };
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += Displays;
         _o.Volume.Value = s.Volume; _o.Volume.ValueChanged += (_, e) => SetVolume(e.NewValue, false);
         _o.Mute.Click += (_, _) => ToggleMute(); _o.Full.Click += (_, _) => ToggleFull(); _o.Gear.Click += (_, _) => OpenSettings();
         _o.Reconnect.Click += (_, _) => Reconnect(); _o.Scale.Click += (_, _) => ScaleMenu(); _o.Monitors.Click += (_, _) => MonitorMenu();
-        ShowAudio(); Closing += OnClosing;
+        _o.Control.Click += (_, _) => SetControl(!_s.Control); _o.Home.Click += (_, _) => _c.Home();
+        Stage.PreviewMouseDown += Touch_Down; Stage.PreviewMouseMove += Touch_Move; Stage.PreviewMouseUp += Touch_Up; Stage.LostMouseCapture += (_, _) => Lift(); Stage.PreviewMouseWheel += Touch_Wheel; _wheel.Tick += (_, _) => WheelStep();
+        ComponentDispatcher.ThreadPreprocessMessage += Keys_Phone; Deactivated += (_, _) => _c.ReleaseKeys();
+        ShowControl(); ShowAudio(); Closing += OnClosing;
     }
 
     void Chrome() => WindowChrome.SetWindowChrome(this, new WindowChrome { CaptionHeight = 40, GlassFrameThickness = new(0), CornerRadius = new(0), ResizeBorderThickness = new(6), UseAeroCaptionButtons = false });
@@ -81,18 +85,129 @@ public partial class MainWindow : Window
             PanelButton.Content = t; PanelButton.Visibility = t == null ? Visibility.Collapsed : Visibility.Visible;
         }
         _o.ShowStats(live && _s.ShowStats);
+        if (!live) { if (_c.State != ControlState.Apagado) _c.Stop(); _controlTries = 0; _controlRetry = 0; }
+        else if (_s.Control && s.Udid.Length > 0 && Environment.TickCount64 >= _controlRetry && (_c.State == ControlState.Apagado || _c.State == ControlState.Error && _controlTries < 4)) StartControl();
     }
+
+    // ---------- Control con el ratón ----------
+    void StartControl() { _controlTries++; _controlRetry = Environment.TickCount64 + 4000; _c.Start(_snap.Udid, _s.ControlOnline || _online); }
+    internal void SetControl(bool on)
+    {
+        _s.Control = on; _controlTries = 0; _controlRetry = 0; _bar = false; SaveSoon();
+        if (!on) { _c.Stop(); _o.Say("Control con el ratón apagado"); }
+        else if (_snap.Phase == Phase.Transmitiendo) StartControl(); else _o.Say("El control se activará al conectar el iPhone");
+        ShowControl(); _settings?.Control(on);
+    }
+    void ShowControl()
+    {
+        _o.Control.Foreground = _c.Ready ? (Brush)FindResource("Accent") : (Brush)FindResource("Text"); _o.Control.Opacity = _s.Control && !_c.Ready ? .5 : 1;
+        _o.Home.Visibility = _c.Ready ? Visibility.Visible : Visibility.Collapsed;
+        _o.Control.ToolTip = _c.Ready ? "Dejar de controlar el iPhone (Ctrl+T)" : "Controlar el iPhone con el ratón (Ctrl+T)";
+    }
+    void ControlChanged(ControlState s, string why)
+    {
+        ShowControl(); if (_closing) return;
+        switch (s)
+        {
+            case ControlState.Iniciando when _controlTries <= 1: _o.Say("Activando el control…"); break;
+            case ControlState.Preparando: _o.Say("Preparando el iPhone la primera vez…"); break;
+            case ControlState.Bloqueado: _o.Say("Desbloquea el iPhone para terminar"); break;
+            case ControlState.Listo: _controlTries = 0; _movedAt = 0; _o.Say("Ya puedes usar el ratón y el teclado\nClic derecho: controles"); break;
+            case ControlState.Error when _controlTries >= 4: _o.Say("No se pudo activar el control"); break;
+            case ControlState.FaltaModo: Dispatcher.BeginInvoke(AskMode); break;
+            case ControlState.FaltaPermiso: Dispatcher.BeginInvoke(AskOnline); break;
+        }
+    }
+    MessageBoxResult Ask(string text, MessageBoxButton b) { _menu = true; try { return MessageBox.Show(this, text, "Control con el ratón", b, MessageBoxImage.Information); } finally { _menu = false; } }
+    void AskMode()
+    {
+        if (Ask("Para mover el iPhone con el ratón hay que activar su Modo de desarrollador:\n\n1. En el iPhone: Ajustes → Privacidad y seguridad → Modo de desarrollador.\n2. Actívalo y reinicia el iPhone.\n3. Al volver, desbloquéalo y confirma «Activar».\n\nReduce parte de la protección del iPhone mientras está activo; puedes quitarlo ahí mismo.\n\nPulsa Aceptar cuando esté activo, o Cancelar para dejar solo la imagen.", MessageBoxButton.OKCancel) == MessageBoxResult.OK) Retry(); else SetControl(false);
+    }
+    void AskOnline()
+    {
+        if (Ask("Falta un componente de Apple en el iPhone. Para instalarlo se descarga la imagen de desarrollador (GitHub) y se pide su firma a Apple, enviando identificadores del chip del iPhone. No se envía tu pantalla, tu audio ni tus datos.\n\nPuede repetirse cuando reinicies el iPhone.\n\n¿Permitirlo?", MessageBoxButton.YesNo) != MessageBoxResult.Yes) { SetControl(false); return; }
+        _s.ControlOnline = _online = true; SaveSoon(); Retry();
+    }
+    void Retry() { _c.Stop(); _controlTries = 0; _controlRetry = 0; if (_snap.Phase == Phase.Transmitiendo) StartControl(); }
+
+    /// <summary>Con el control activo, las teclas van al iPhone, salvo los atajos de la app.</summary>
+    void Keys_Phone(ref MSG m, ref bool handled)
+    {
+        if (handled || m.message is < 0x100 or > 0x105 || !_c.Ready || _menu || m.hwnd != _hwnd && m.hwnd != new WindowInteropHelper(_o).Handle) return;
+        if (m.message is 0x102 or 0x103) { handled = true; return; }
+        var l = (long)m.lParam; int vk = (int)m.wParam; var down = m.message is 0x100 or 0x104; var ctrl = (Win.GetKeyState(0x11) & 0x8000) != 0; var alt = (Win.GetKeyState(0x12) & 0x8000) != 0;
+        if (down && (vk == 0x7A || vk == 0x73 && alt || vk == 0x1B && _full || ctrl && !alt && (vk is 'T' or 'R' or '1' or '2' or 0x61 or 0x62))) { _c.ReleaseKeys(); return; }
+        if (down && (l & 1 << 30) != 0) { handled = true; return; } // la repetición la hace el propio iPhone
+        if (_c.Key(vk, (int)(l >> 16) & 0xFF, (l & 1 << 24) != 0, down)) handled = m.message != 0x101; // si WPF no ve soltar la tecla, toma la siguiente F11 por una repetición
+    }
+
+    /// <summary>Posición (0 a 1) dentro de la imagen, con el mismo encuadre que usa el motor; fuera de ella puede salirse del rango.</summary>
+    Point Spot(MouseEventArgs e) => Spot(e.MouseDevice);
+    Point Spot(MouseDevice d)
+    {
+        var p = d.GetPosition(Stage); double w = Math.Max(1, Stage.ActualWidth), h = Math.Max(1, Stage.ActualHeight), iw = w, ih = h, a = _h == 0 ? 1 : (double)_w / _h;
+        if (_s.Scale != ScaleMode.Estirar) { if (w / h > a != (_s.Scale == ScaleMode.Rellenar)) iw = h * a; else ih = w / a; }
+        return new((p.X - (w - iw) / 2) / iw, (p.Y - (h - ih) / 2) / ih);
+    }
+    static bool Inside(Point p) => p.X is >= 0 and <= 1 && p.Y is >= 0 and <= 1;
+    Point _last;
+    void Touch_Down(object _, MouseButtonEventArgs e)
+    {
+        if (!_c.Ready) return; e.Handled = true; Activate();
+        if (e.ChangedButton == MouseButton.Right) { _bar = !_bar; return; }
+        if (e.ChangedButton == MouseButton.Middle) { _c.Home(); return; }
+        var p = Spot(e); if (e.ChangedButton != MouseButton.Left || !Inside(p)) return;
+        WheelEnd(); _bar = false; _last = p; _c.Down(p.X, p.Y, _snap.Turns); Stage.CaptureMouse();
+    }
+    void Touch_Move(object _, MouseEventArgs e) { if (!_c.IsDown || _wheel.IsEnabled) return; var p = Spot(e); if (p == _last) return; _last = p; _c.Move(p.X, p.Y, _snap.Turns); }
+    void Touch_Up(object _, MouseButtonEventArgs e) { if (e.ChangedButton != MouseButton.Left || !_c.IsDown || _wheel.IsEnabled) return; _last = Spot(e); Lift(); Stage.ReleaseMouseCapture(); e.Handled = true; }
+    void Lift() { if (_c.IsDown && !_wheel.IsEnabled) _c.Up(_last.X, _last.Y, _snap.Turns); }
+
+    // La rueda es un dedo que se arrastra bajo el cursor y se levanta al parar, sin inercia.
+    void Touch_Wheel(object _, MouseWheelEventArgs e)
+    {
+        if (!_c.Ready) return; e.Handled = true; var p = Spot(e); if (!Inside(p) || _c.IsDown && !_wheel.IsEnabled) return;
+        if (!_wheel.IsEnabled) { _wheelAt = new(Math.Clamp(p.X, .05, .95), Math.Clamp(p.Y, .15, .85)); _wheelTo = _wheelAt.Y; _c.Down(_wheelAt.X, _wheelAt.Y, _snap.Turns); _wheel.Start(); }
+        _wheelTo += e.Delta / 120.0 * .11; _wheelSeen = Environment.TickCount64;
+    }
+    void WheelStep()
+    {
+        if (!_c.IsDown) { _wheel.Stop(); return; }
+        var d = _wheelTo - _wheelAt.Y;
+        if (Math.Abs(d) < .001) { if (Environment.TickCount64 - _wheelSeen > 120) WheelEnd(); return; }
+        var y = _wheelAt.Y + Math.Clamp(d * .3, -.05, .05); if (Math.Abs(d) < .004) y = _wheelTo; // sin tope, un giro rápido salta al borde y el iPhone lo toma por un toque
+        // Al llegar al borde se levanta el dedo y se vuelve a apoyar enfrente para seguir desplazando.
+        if (y is < .06 or > .94) { var left = _wheelTo - _wheelAt.Y; if (Math.Abs(left) < .03) { WheelEnd(); return; } _c.Up(_wheelAt.X, _wheelAt.Y, _snap.Turns); _wheelAt.Y = left > 0 ? .15 : .85; _wheelTo = _wheelAt.Y + left; _c.Down(_wheelAt.X, _wheelAt.Y, _snap.Turns); return; }
+        _wheelAt.Y = y; _c.Move(_wheelAt.X, y, _snap.Turns);
+    }
+    void WheelEnd() { if (!_wheel.IsEnabled) return; _wheel.Stop(); _c.Up(_wheelAt.X, _wheelAt.Y, _snap.Turns); }
     async void PanelButton_Click(object _, RoutedEventArgs e)
     {
         if (_snap.Phase is Phase.SinConfianza or Phase.ServicioApple) { MirrorService.OpenAppleDevices(); return; }
-        if (_snap.Phase == Phase.FaltaControlador && await Driver("install") != 0) { _o.Say("No se asignó el controlador"); return; }
+        if (_snap.Phase == Phase.FaltaControlador && await Driver(_s.KeepDriver ? "auto" : "install") != 0) { _o.Say("No se asignó el controlador"); return; }
         _m?.Reconnect();
+    }
+    /// <summary>Tarea de Windows que repite la asignación sin volver a pedir permiso (la crea "IMPDriver auto").</summary>
+    internal static class DriverTask
+    {
+        static dynamic Task() { dynamic s = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service")!)!; s.Connect(); return s.GetFolder("\\").GetTask("iPhone Mirror Pro - Controlador"); }
+        public static bool Exists { get { try { return Task() != null; } catch { return false; } } }
+        public static bool Run()
+        {
+            try
+            {
+                var t = Task(); var before = (DateTime)t.LastRunTime; t.Run(null); var end = Environment.TickCount64 + 20000;
+                do Thread.Sleep(200); while (((int)t.State is 2 or 4 || (DateTime)t.LastRunTime == before) && Environment.TickCount64 < end); // en cola o en marcha
+                var rc = (int)t.LastTaskResult; Log.Write($"controlador automático rc={rc}"); return rc == 0;
+            }
+            catch (Exception e) { Log.Write("controlador automático: " + e.GetBaseException().Message); return false; }
+        }
     }
     internal static async Task<int> Driver(string verb)
     {
         try
         {
-            var p = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "IMPDriver.exe"), $"{verb} \"{Path.Combine(Settings.Folder, "controlador.log")}\"") { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden })!;
+            var p = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "IMPDriver.exe"), $"{verb} \"{Path.Combine(Settings.Folder, "controlador.log")}\" {(verb == "auto" ? System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value : "")}") { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden })!;
             await p.WaitForExitAsync(); Log.Write($"controlador {verb} rc={p.ExitCode}"); return p.ExitCode;
         }
         catch (Exception x) { Log.Write("controlador: " + x.Message); return -1; }
@@ -155,10 +270,10 @@ public partial class MainWindow : Window
         if (target != null && MonitorDesc.Of(_hwnd).Device != target.Device) PlaceOn(target);
         FitWindow(); Follow(); Cursor = null; _o.Full.Content = "\uE740"; _o.Full.ToolTip = "Pantalla completa (F11)"; _movedAt = Environment.TickCount64; _m?.Refresh(); Log.Write("ventana normal");
     }
-    ITaskbarList2? _bar;
+    ITaskbarList2? _task;
     void Mark(bool on)
     {
-        try { if (_bar == null) { _bar = (ITaskbarList2)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("56FDF344-FD6D-11d0-958A-006097C9A090"))!)!; _bar.HrInit(); } _bar.MarkFullscreenWindow(_hwnd, on); } catch (Exception e) { Log.Write("barra de tareas: " + e.Message); }
+        try { if (_task == null) { _task = (ITaskbarList2)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("56FDF344-FD6D-11d0-958A-006097C9A090"))!)!; _task.HrInit(); } _task.MarkFullscreenWindow(_hwnd, on); } catch (Exception e) { Log.Write("barra de tareas: " + e.Message); }
     }
     void GoMonitor(int n)
     {
@@ -176,8 +291,10 @@ public partial class MainWindow : Window
         // Se ignora el temblor del sensor: algunos ratones oscilan un píxel en reposo.
         if (Math.Abs(p.X - _mouse.X) + Math.Abs(p.Y - _mouse.Y) > 3) { if (inside) _movedAt = now; _mouse = p; }
         var live = _snap.Phase == Phase.Transmitiendo; var over = _o.Bar.IsMouseOver && now - _movedAt < 8000;
-        var show = !live && !_full || _menu || over || now - _movedAt < 2500 && (inside || now - _movedAt < 700);
-        _o.ShowBar(show); var hide = _full && !show && _settings is not { IsActive: true };
+        var moved = now - _movedAt < 2500 && (inside || now - _movedAt < 700);
+        // Controlando el iPhone, la barra taparía su parte inferior: sale con el clic derecho o fuera de la imagen.
+        var show = !live && !_full || _menu || (_c.Ready ? _bar || over && _o.BarShown || moved && !_c.IsDown && !Inside(Spot(Mouse.PrimaryDevice)) : over || moved);
+        _o.ShowBar(show); var hide = _full && !show && !(_c.Ready && moved) && _settings is not { IsActive: true };
         Cursor = hide ? Cursors.None : null;
     }
     void Keys_Down(object _, KeyEventArgs e)
@@ -193,6 +310,7 @@ public partial class MainWindow : Window
             case Key.D1 or Key.NumPad1 when ctrl: GoMonitor(1); break;
             case Key.D2 or Key.NumPad2 when ctrl: GoMonitor(2); break;
             case Key.R when ctrl && !e.IsRepeat: Reconnect(); break;
+            case Key.T when ctrl && !e.IsRepeat: SetControl(!_s.Control); break;
             default: e.Handled = false; break;
         }
     }
@@ -223,7 +341,7 @@ public partial class MainWindow : Window
     }
     internal void Apply(string what)
     {
-        switch (what) { case "video": _m?.ApplyVideo(); break; case "audio": _m?.ApplyAudio(); break; case "salida": _m?.ApplyOutput(); break; case "stats": _o.ShowStats(_s.ShowStats && _snap.Phase == Phase.Transmitiendo); break; }
+        switch (what) { case "video": _m?.ApplyVideo(); break; case "audio": _m?.ApplyAudio(); break; case "salida": _m?.ApplyOutput(); break; case "teclas": _c.Layout = _s.PhoneKeys; break; case "stats": _o.ShowStats(_s.ShowStats && _snap.Phase == Phase.Transmitiendo); break; }
         SaveSoon();
     }
     void Minimize_Click(object s, RoutedEventArgs e) => WindowState = WindowState.Minimized;
@@ -234,7 +352,7 @@ public partial class MainWindow : Window
     {
         if (_stopped) return; e.Cancel = true; if (_closing) return; _closing = true;
         // Se espera a que el iPhone vuelva al modo USB normal; la ventana ya no estorba.
-        _idle.Stop(); _save.Stop(); _s.Save(); Mark(false); _settings?.Close(); _o.Hide(); Hide(); Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= Displays;
+        _idle.Stop(); _save.Stop(); WheelEnd(); _c.Stop(); _s.Save(); Mark(false); _settings?.Close(); _o.Hide(); Hide(); Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= Displays;
         Win.SetThreadExecutionState(0x80000000); if (_m != null) await _m.StopAsync(); _stopped = true; Log.Write("fin"); Application.Current.Shutdown();
     }
 }

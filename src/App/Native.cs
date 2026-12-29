@@ -87,6 +87,10 @@ static class Win
     [DllImport("user32")] public static extern nint MonitorFromWindow(nint h, int f);
     [DllImport("user32", SetLastError = true)] public static extern bool SetWindowPos(nint h, nint after, int x, int y, int w, int he, uint f);
     [DllImport("user32")] public static extern bool GetWindowRect(nint h, out RECT r);
+    [DllImport("user32")] public static extern bool GetKeyboardState(byte[] s);
+    [DllImport("user32")] public static extern nint GetKeyboardLayout(uint thread);
+    [DllImport("user32", CharSet = CharSet.Unicode)] public static extern int ToUnicodeEx(uint vk, uint scan, byte[] state, [Out] char[] text, int size, uint flags, nint layout);
+    [DllImport("user32")] public static extern short GetKeyState(int vk);
     [DllImport("user32")] public static extern bool GetCursorPos(out POINT p);
     [DllImport("user32")] public static extern bool GetWindowPlacement(nint h, ref WINDOWPLACEMENT p);
     [DllImport("user32")] public static extern bool SetWindowPlacement(nint h, ref WINDOWPLACEMENT p);

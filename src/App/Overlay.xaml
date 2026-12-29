@@ -10,7 +10,9 @@
         <TextBlock x:Name="Info" FontSize="11.5" Foreground="{StaticResource Dim}" HorizontalAlignment="Center" Margin="4,1,4,4" TextTrimming="CharacterEllipsis"/>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
           <Button x:Name="Mute" Style="{StaticResource IconButton}" Content="&#xE767;" ToolTip="Silenciar (M)" AutomationProperties.Name="Silenciar"/>
-          <Slider x:Name="Volume" Style="{StaticResource Volume}" Width="92" Maximum="1" LargeChange=".05" VerticalAlignment="Center" Margin="0,0,6,0" AutomationProperties.Name="Volumen"/>
+          <Slider x:Name="Volume" Style="{StaticResource Volume}" Width="76" Maximum="1" LargeChange=".05" VerticalAlignment="Center" Margin="0,0,6,0" AutomationProperties.Name="Volumen"/>
+          <Button x:Name="Home" Style="{StaticResource IconButton}" Content="&#xE80F;" ToolTip="Ir a inicio en el iPhone (clic central)" AutomationProperties.Name="Inicio del iPhone" Visibility="Collapsed"/>
+          <Button x:Name="Control" Style="{StaticResource IconButton}" Content="&#xE962;" ToolTip="Controlar el iPhone con el ratón (Ctrl+T)" AutomationProperties.Name="Controlar con el ratón"/>
           <Button x:Name="Scale" Style="{StaticResource IconButton}" Content="&#xE9A6;" ToolTip="Ajuste de imagen" AutomationProperties.Name="Ajuste de imagen"/>
           <Button x:Name="Monitors" Style="{StaticResource IconButton}" Content="&#xE7F4;" ToolTip="Elegir monitor (Ctrl+1 / Ctrl+2)" AutomationProperties.Name="Elegir monitor"/>
           <Button x:Name="Reconnect" Style="{StaticResource IconButton}" Content="&#xE72C;" ToolTip="Reconectar iPhone (Ctrl+R)" AutomationProperties.Name="Reconectar iPhone"/>

@@ -21,14 +21,23 @@ public partial class SettingsWindow : Window
         Restore.Click += async (_, _) =>
         {
             if (MessageBox.Show(this, "Se devolverá la interfaz de video del iPhone al controlador de Apple. La pantalla no se verá hasta que vuelvas a asignar WinUSB. Windows pedirá permiso de administrador.\n\n¿Continuar?", "Restaurar controlador", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-            Restore.IsEnabled = false; await _w.RestoreDriver(); Restore.IsEnabled = true;
+            Restore.IsEnabled = false; await _w.RestoreDriver(); Restore.IsEnabled = true; Keep.IsChecked = MainWindow.DriverTask.Exists;
         };
+        Keep.IsChecked = MainWindow.DriverTask.Exists;
+        Keep.Click += async (_, _) =>
+        {
+            var on = Keep.IsChecked == true; Keep.IsEnabled = false; await MainWindow.Driver(on ? "auto" : "auto-off");
+            Keep.IsChecked = MainWindow.DriverTask.Exists; Keep.IsEnabled = true; _s.KeepDriver = on; _w.Apply("");
+        };
+        Touch.IsChecked = s.Control; Touch.Click += (_, _) => { _w.SetControl(Touch.IsChecked == true); Touch.IsChecked = _s.Control; };
+        Layout.SelectedIndex = (int)s.PhoneKeys; Pick(Layout, () => _s.PhoneKeys = (PhoneKeys)Layout.SelectedIndex, "teclas");
         Folder.Click += (_, _) => Process.Start(new ProcessStartInfo("explorer.exe", $"\"{Settings.Folder}\""));
         PreviewKeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Escape) Close(); };
         _loading = false;
     }
     void Pick(ComboBox c, Action set, string what) => c.SelectionChanged += (_, _) => { if (_loading || c.SelectedItem == null) return; set(); _w.Apply(what); };
     void Tick(CheckBox c, Action<bool> set, string what) => c.Click += (_, _) => { set(c.IsChecked == true); _w.Apply(what); };
+    internal void Control(bool on) => Touch.IsChecked = on;
     internal void Volume(double v) { var l = _loading; _loading = true; Vol.Value = v; VolText.Text = $"{v * 100:F0} %"; _loading = l; }
     internal void Outputs(List<AudioOut> list)
     {

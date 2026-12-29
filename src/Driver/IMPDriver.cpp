@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // iPhone Mirror Pro - asigna WinUSB (incluido en Windows) SOLO a la interfaz de
 // video del iPhone (clase FF, subclase 2A) y permite devolverla al controlador de Apple.
-//   IMPDriver status | install [log] | restore [log]
+//   IMPDriver status | install [log] | restore [log] | auto <log> <SID> | auto-off [log]
+// "auto" deja una tarea de Windows que repite SOLO "install" cuando la app la inicia.
 #include <windows.h>
 #include <setupapi.h>
 #include <cfgmgr32.h>
 #include <newdev.h>
 #include <initguid.h>
 #include <devpkey.h>
+#include <sddl.h>
 #include <cstdio>
 #include <cwctype>
 #include <string>
@@ -16,6 +18,7 @@
 #pragma comment(lib,"newdev.lib")
 #pragma comment(lib,"cfgmgr32.lib")
 #pragma comment(lib,"advapi32.lib")
+#pragma comment(lib,"ole32.lib")
 static FILE* out = stdout;
 static const wchar_t kGuid[] = L"{6B3D1F0A-7C52-4E0B-9A41-2E5D8F1C7A90}";
 static const GUID kUsbDevice = {0x88BAE032,0x5A81,0x49f0,{0xBC,0x3D,0xA4,0xFF,0x13,0x82,0x16,0xD6}};
@@ -82,16 +85,55 @@ static int restore(HDEVINFO s, SP_DEVINFO_DATA& d){
     if(!SetupDiGetSelectedDriverW(s,&d,&v)||!DiInstallDevice(nullptr,s,&d,&v,0,&reboot)){ fwprintf(out,L"restaurar error=0x%08lX\n",GetLastError()); return 8; }
     fwprintf(out,L"Restaurado: %ls, reinicio=%d\n",v.Description,reboot); return 0;
 }
+// ---- Tarea que mantiene la asignacion ----
+// Corre como SYSTEM, asi que el ejecutable vive en Archivos de programa (solo lo cambia un
+// administrador), la orden es fija y el usuario solo puede leer e iniciar la tarea.
+static const wchar_t kTask[] = L"iPhone Mirror Pro - Controlador";
+static std::wstring taskDir(){ // del registro de la maquina: una variable de entorno la podria cambiar el usuario
+    wchar_t p[MAX_PATH]{}; DWORD n=sizeof p-2; if(RegGetValueW(HKEY_LOCAL_MACHINE,L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion",L"ProgramFilesDir",RRF_RT_REG_SZ,nullptr,p,&n)) return {};
+    return std::wstring(p)+L"\\iPhone Mirror Pro Controlador";
+}
+static int schtasks(const std::wstring& args){
+    wchar_t sys[MAX_PATH]{}; GetSystemDirectoryW(sys,MAX_PATH); const auto exe=std::wstring(sys)+L"\\schtasks.exe"; auto line=L"\""+exe+L"\" "+args;
+    STARTUPINFOW si{}; si.cb=sizeof si; PROCESS_INFORMATION pi{}; if(!CreateProcessW(exe.c_str(),line.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,sys,&si,&pi)) return -1;
+    DWORD rc=(DWORD)-1; WaitForSingleObject(pi.hProcess,30000); GetExitCodeProcess(pi.hProcess,&rc); CloseHandle(pi.hThread); CloseHandle(pi.hProcess); return (int)rc;
+}
+static int autoOff(){
+    const auto name=L"/tn \""+std::wstring(kTask)+L"\""; const bool had=schtasks(L"/query "+name)==0; const int r=had?schtasks(L"/delete /f "+name):0;
+    const auto dir=taskDir(); if(!dir.empty()&&!r){ for(auto x:{L"\\IMPDriver.exe",L"\\controlador.log",L"\\tarea.xml"}) DeleteFileW((dir+x).c_str()); RemoveDirectoryW(dir.c_str()); }
+    fwprintf(out,L"tarea eliminada=%d rc=%d\n",had,r); return r?11:0;
+}
+static int autoOn(const wchar_t* sid){
+    PSID check{}; if(!ConvertStringSidToSidW(sid,&check)){ fwprintf(out,L"SID no valido\n"); return 12; }
+    LPWSTR clean{}; ConvertSidToStringSidW(check,&clean); const std::wstring who=clean; LocalFree(clean); LocalFree(check);
+    const auto dir=taskDir(), exe=dir+L"\\IMPDriver.exe", file=dir+L"\\tarea.xml"; std::wstring self(32768,0); self.resize(GetModuleFileNameW(nullptr,self.data(),32767));
+    if(dir.empty()||(!CreateDirectoryW(dir.c_str(),nullptr)&&GetLastError()!=ERROR_ALREADY_EXISTS)||!CopyFileW(self.c_str(),exe.c_str(),FALSE)){ fwprintf(out,L"copiar error=%lu\n",GetLastError()); return 13; }
+    const std::wstring xml=L"\xFEFF<?xml version=\"1.0\" encoding=\"UTF-16\"?><Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\"><RegistrationInfo>"
+        L"<SecurityDescriptor>D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;GRGX;;;"+who+L")</SecurityDescriptor>"
+        L"<Description>Asigna WinUSB a la interfaz de video del iPhone cuando iPhone Mirror Pro lo pide. Se quita en los Ajustes de la app o al desinstalarla.</Description></RegistrationInfo>"
+        L"<Principals><Principal id=\"A\"><UserId>S-1-5-18</UserId><RunLevel>HighestAvailable</RunLevel></Principal></Principals>"
+        L"<Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><ExecutionTimeLimit>PT1M</ExecutionTimeLimit><Priority>4</Priority></Settings>"
+        L"<Actions Context=\"A\"><Exec><Command>\""+exe+L"\"</Command><Arguments>install \""+dir+L"\\controlador.log\"</Arguments></Exec></Actions></Task>";
+    HANDLE h=CreateFileW(file.c_str(),GENERIC_WRITE,0,nullptr,CREATE_ALWAYS,0,nullptr); DWORD n{}; if(h==INVALID_HANDLE_VALUE) return 13;
+    WriteFile(h,xml.data(),(DWORD)(xml.size()*2),&n,nullptr); CloseHandle(h);
+    const int r=schtasks(L"/create /f /tn \""+std::wstring(kTask)+L"\" /xml \""+file+L"\""); DeleteFileW(file.c_str());
+    fwprintf(out,L"tarea creada rc=%d\n",r); if(r){ DeleteFileW(exe.c_str()); RemoveDirectoryW(dir.c_str()); return 14; } return 0;
+}
 int wmain(int c, wchar_t** a){
     if(c<2) return 1; const std::wstring cmd=a[1]; if(c>2) _wfopen_s(&out,a[2],L"w, ccs=UTF-8"); if(!out) return 2;
+    if(cmd==L"auto"||cmd==L"auto-off"||cmd==L"restore"){
+        const int r=cmd==L"auto"?(c>3?autoOn(a[3]):1):autoOff();
+        if(cmd!=L"restore"&&(r||cmd==L"auto-off")){ fwprintf(out,L"rc=%d\n",r); return r; }
+    }
+    const bool assign=cmd==L"install"||cmd==L"auto";
     HDEVINFO s=SetupDiGetClassDevsW(nullptr,L"USB",nullptr,DIGCF_ALLCLASSES|(cmd==L"restore"?0:DIGCF_PRESENT));
     SP_DEVINFO_DATA d{}; d.cbSize=sizeof d; int rc=2, n=0;
     for(DWORD i=0; SetupDiEnumDeviceInfo(s,i,&d); ++i){
         wchar_t id[512]{}; SetupDiGetDeviceInstanceIdW(s,&d,id,512,nullptr);
         if(upper(id).find(L"USB\\VID_05AC&PID_12A8&MI_02\\")!=0) continue;
         ++n; show(L"antes:",s,d);
-        rc = cmd==L"install"?install(s,d): cmd==L"restore"?restore(s,d):0;
-        if(cmd==L"install"){ Sleep(1500); show(L"despues:",s,d); }
+        rc = assign?install(s,d): cmd==L"restore"?restore(s,d):0;
+        if(assign){ Sleep(1500); show(L"despues:",s,d); }
     }
     if(!n) fwprintf(out,L"Interfaz MI_02 no presente\n"); fwprintf(out,L"rc=%d\n",rc); if(out!=stdout) fclose(out);
     SetupDiDestroyDeviceInfoList(s); return rc;

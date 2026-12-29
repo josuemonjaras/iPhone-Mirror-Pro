@@ -5,7 +5,7 @@
 [Setup]
 AppId={{7D5A0B1C-3E64-4F0B-9B57-6C1E2A90D4F1}
 AppName=iPhone Mirror Pro
-AppVersion=1.0.3
+AppVersion=1.1.0
 AppPublisher=iPhone Mirror Pro
 DefaultDirName={autopf}\iPhone Mirror Pro
 DisableProgramGroupPage=yes
@@ -13,7 +13,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.19041
-OutputBaseFilename=iPhoneMirrorPro-1.0.3-x64
+OutputBaseFilename=iPhoneMirrorPro-1.1.0-x64
 SetupIconFile=..\src\App\app.ico
 UninstallDisplayIcon={app}\iPhoneMirrorPro.exe
 LicenseFile=..\LICENSE
@@ -43,4 +43,11 @@ Filename: "{app}\iPhoneMirrorPro.exe"; Description: "Abrir iPhone Mirror Pro"; F
 function FaltaUsbDk: Boolean;
 begin
   Result := not RegKeyExists(HKLM, 'SYSTEM\CurrentControlSet\Services\UsbDk');
+end;
+procedure CurUninstallStepChanged(Paso: TUninstallStep);
+var rc: Integer;
+begin
+  { La tarea del controlador vive en Archivos de programa: quitarla pide permiso de administrador. }
+  if (Paso = usUninstall) and FileExists(ExpandConstant('{commonpf}\iPhone Mirror Pro Controlador\IMPDriver.exe')) then
+    ShellExec('runas', ExpandConstant('{app}\IMPDriver.exe'), 'auto-off', '', SW_HIDE, ewWaitUntilTerminated, rc);
 end;

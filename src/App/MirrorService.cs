@@ -9,7 +9,7 @@ enum Phase { Iniciando, ServicioApple, SinIphone, SinConfianza, Listo, Conectand
 
 sealed record Snapshot(Phase Phase, string Title, string Detail)
 {
-    public string Device = "", Ios = ""; public int? Battery; public bool Charging, Usb;
+    public string Device = "", Ios = "", Udid = ""; public int Turns; public int? Battery; public bool Charging, Usb;
     public uint Width, Height; public double Fps, Presented, Latency; public ulong Frames, AudioPackets;
     public uint SampleRate, Channels; public double Peak; public bool HardwareDecoder;
 }
@@ -35,7 +35,8 @@ sealed class MirrorService(Settings settings, nint video)
     public Task StopAsync() { _quit = true; _commands.Add(() => { }); return Task.Run(() => _thread?.Join(20000)); }
     void Post(Action a) { if (!_quit) _commands.Add(a); }
 
-    public void Reconnect() => Post(() => { Close(); _failures = 0; _retryAt = 0; _userStopped = _hold = false; _lastScan = -100000; _manual = true; });
+    int _driverTries; void Resume() => Post(() => { if (_userStopped) return; _hold = false; _retryAt = 0; _lastScan = -100000; _manual = true; });
+    public void Reconnect() => Post(() => { Close(); _driverTries = 0; _failures = 0; _retryAt = 0; _userStopped = _hold = false; _lastScan = -100000; _manual = true; });
     bool _manual;
     public void Disconnect() => Post(() => { Close(); _userStopped = true; });
     public void ApplyVideo() => Post(() => { if (_h != 0) { Video(); } });
@@ -108,7 +109,7 @@ sealed class MirrorService(Settings settings, nint video)
         {
             // Reiniciar la conexión USB dura un instante; no se borra el dispositivo a la primera.
             if (++_absent < 3 && _dev != null) return;
-            _dev = null; _battery = null; _failures = 0; _retryAt = 0; _hold = _userStopped = false; _lastBattery = -100000;
+            _dev = null; _battery = null; _failures = _driverTries = 0; _retryAt = 0; _hold = _userStopped = false; _lastBattery = -100000;
             Set(Phase.SinIphone, "Conecta tu iPhone", "Usa un cable USB-C de datos y desbloquea la pantalla."); return;
         }
         _absent = 0; var d = list[0];
@@ -192,7 +193,7 @@ sealed class MirrorService(Settings settings, nint video)
         }
         if (_streamingSince == 0) { _streamingSince = _frameAt = Now; _lastLog = Now; }
         if (s.VideoFrames != _lastFrames) { _lastFrames = s.VideoFrames; _frameAt = Now; }
-        if (Now - _streamingSince > 10000) _failures = 0;
+        if (Now - _streamingSince > 10000) _failures = _driverTries = 0;
         MeasureAudio(); ReviveAudio(s.AudioPackets);
         if (Now - _streamingSince > 1000) WatchOrientation(); Rotate(s.Width, s.Height);
         if (_snap.Phase == Phase.Transmitiendo && Now - _snapAt < 500) return; _snapAt = Now;
@@ -205,7 +206,7 @@ sealed class MirrorService(Settings settings, nint video)
         var shown = Core.im_session_preview_rate(_h, _hwnd, out _, out _);
         if (_snap.Phase != Phase.Transmitiendo) Log.Write($"estado=Transmitiendo {w}x{h}");
         else if (w != _snap.Width || h != _snap.Height) Log.Write($"cambio de tamaño {_snap.Width}x{_snap.Height} -> {w}x{h}");
-        _snap = new Snapshot(Phase.Transmitiendo, "", "") { Device = ModelName(), Ios = _dev?.OsVersion ?? "", Battery = _battery, Charging = _charging, Usb = true, Width = w, Height = h, Fps = s.Fps,
+        _snap = new Snapshot(Phase.Transmitiendo, "", "") { Udid = _dev?.Udid ?? "", Turns = Math.Max(0, _turns), Device = ModelName(), Ios = _dev?.OsVersion ?? "", Battery = _battery, Charging = _charging, Usb = true, Width = w, Height = h, Fps = s.Fps,
             Presented = shown, Latency = s.LatencyMs, Frames = s.VideoFrames, AudioPackets = s.AudioPackets, SampleRate = s.SampleRate, Channels = s.Channels, Peak = Now - _peakAt < 1500 ? _peak : 0, HardwareDecoder = v.DecoderMode == 1 };
         if (Now - _lastLog >= 5000) { _lastLog = Now; Log.Write($"video {w}x{h} fps={s.Fps:F1} presentados={shown:F1} latencia={s.LatencyMs:F1}ms cuadros={s.VideoFrames} decodificador={v.DecoderMode} audio={s.AudioPackets} {s.SampleRate}Hz/{s.Channels} pico={_snap.Peak:F4}"); }
         Changed?.Invoke(_snap);
@@ -277,7 +278,17 @@ sealed class MirrorService(Settings settings, nint video)
     void Failed(FailureKind k, int code)
     {
         Close(); _lastScan = Now;
-        if (k == FailureKind.Driver && code == -2120) { _hold = true; Set(Phase.FaltaControlador, "Falta asignar el controlador de video", "Windows necesita usar su controlador WinUSB para la interfaz de video del iPhone. Se te pedirá permiso de administrador."); return; }
+        if (k == FailureKind.Driver && code == -2120)
+        {
+            _hold = true;
+            // Windows vuelve a elegir el controlador de Apple cada vez que reaparece la interfaz: si existe la tarea, se reasigna sola.
+            if (_driverTries < 5 && MainWindow.DriverTask.Exists)
+            {
+                _driverTries++; Set(Phase.Conectando, "Preparando el controlador…", "Mantén el iPhone desbloqueado.");
+                new Thread(() => { if (!MainWindow.DriverTask.Run()) _driverTries = 5; if (!_quit) Resume(); }) { IsBackground = true, Name = "Controlador" }.Start(); return;
+            }
+            Set(Phase.FaltaControlador, "Falta asignar el controlador de video", "Windows necesita usar su controlador WinUSB para la interfaz de video del iPhone. Se te pedirá permiso de administrador una vez y una tarea de Windows lo mantendrá asignado. Puedes quitarla en Ajustes."); return;
+        }
         if (k == FailureKind.DeviceDisconnected) { _absent = 2; _retryAt = Now + 1500; Set(Phase.Conectando, "iPhone desconectado", "Se reconectará solo cuando vuelvas a enchufarlo."); return; }
         if (!UsbDkInstalled) { _hold = true; Set(Phase.FaltaUsbDk, "Falta el componente UsbDk", "Es el que activa la pantalla del iPhone por USB. Ejecuta el instalador de iPhone Mirror Pro y marca «UsbDk»."); return; }
         _failures++;

@@ -1,6 +1,6 @@
 # iPhone Mirror Pro
 
-Muestra la pantalla completa del iPhone y reproduce su audio en Windows 11, solo por cable USB. Todo ocurre en el PC: sin Internet, sin cuentas, sin telemetría y sin guardar imagen ni sonido.
+Muestra la pantalla completa del iPhone y reproduce su audio en Windows 11, solo por cable USB. También permite **mover el iPhone con el ratón**, por el mismo cable. La imagen y el sonido no salen del PC ni se guardan; sin cuentas y sin telemetría.
 
 ## Usarlo
 
@@ -16,14 +16,36 @@ Muestra la pantalla completa del iPhone y reproduce su audio en Windows 11, solo
 | ↑ / ↓ | Volumen |
 | Ctrl+1 / Ctrl+2 | Monitor principal / segundo monitor |
 | Ctrl+R | Reconectar el iPhone |
+| Ctrl+T | Activar o apagar el control con el ratón |
 
 Modos de imagen: **Ajustar** (toda la pantalla, sin deformar), **Rellenar** (recorta) y **Estirar** (deforma). La barra flotante aparece al mover el ratón.
+
+## Mover el iPhone con el ratón
+
+Actívalo con el botón del ratón de la barra flotante, con **Ctrl+T** o en Ajustes.
+
+| Ratón | iPhone |
+|---|---|
+| Clic / mantener pulsado | Tocar / mantener el dedo |
+| Arrastrar | Deslizar (también desde los bordes: inicio, volver, centro de control) |
+| Rueda | Desplazar |
+| Clic central | Ir a inicio |
+| Clic derecho | Mostrar u ocultar la barra de controles |
+
+El **teclado del PC** escribe en el iPhone. Ctrl hace de Comando (Ctrl+C y Ctrl+V funcionan). Se escribe lo que marca cada tecla de tu PC (ñ, tildes, @…), según el teclado del iPhone que elijas en *Ajustes > Teclado del iPhone* (Latinoamérica, España u otro). Si cambias el teclado en el iPhone, reinícialo para que lo aplique. El latinoamericano de iOS no ofrece `<` ni `>`. F11, Esc (en pantalla completa), Ctrl+T, Ctrl+R, Ctrl+1 y Ctrl+2 siguen siendo de la app.
+
+Con el control activo el doble clic va al iPhone; la pantalla completa sigue en F11.
+
+La primera vez:
+
+1. En el iPhone: **Ajustes > Privacidad y seguridad > Modo de desarrollador**, actívalo y reinicia. Reduce parte de la protección del iPhone mientras está activo; se quita en el mismo sitio.
+2. La app pide permiso para instalar un componente de Apple. Lo descarga de GitHub y pide su firma a Apple, a la que envía identificadores del chip del iPhone. **Es lo único que usa Internet** y puede repetirse al reiniciar el iPhone.
 
 ## Qué necesita
 
 - Windows 11 x64 y la aplicación **Dispositivos Apple** de Microsoft Store (aporta el servicio USB de Apple).
 - **UsbDk**: activa el modo de video del iPhone. El instalador lo ofrece si falta.
-- **WinUSB** en la interfaz de video del iPhone. Si falta, la app muestra el botón **Asignar controlador**. Mientras esté asignado, compartir Internet por USB puede no funcionar. Se revierte en *Ajustes > Restaurar controlador de Apple*.
+- **WinUSB** en la interfaz de video del iPhone. Si falta, la app muestra el botón **Asignar controlador**. Mientras esté asignado, compartir Internet por USB puede no funcionar. Windows puede devolverla a Apple cada vez que reaparece; por eso ese botón crea también la tarea **iPhone Mirror Pro - Controlador**, que se ejecuta como SYSTEM desde `Archivos de programa` y solo repite esa asignación cuando la app la inicia. Se quita en *Ajustes > Mantener asignado* o al desinstalar. Todo se revierte en *Ajustes > Restaurar controlador de Apple*.
 
 ## Si algo falla
 
@@ -43,13 +65,14 @@ Registros técnicos, sin contenido del iPhone: `%LOCALAPPDATA%\iPhoneMirrorPro`.
 - **Llamadas**: iOS corta el audio por USB durante una llamada. La app vuelve a pedirlo después.
 - **Pantalla quieta al conectar**: iOS no envía imagen hasta que algo se mueve; desliza la pantalla del iPhone.
 - **Teléfono en vertical**: en un monitor horizontal quedan bandas negras con el modo Ajustar.
-- No permite controlar el iPhone desde el PC.
+- **Control**: un solo dedo, sin pellizcar.
 
 ## Cómo funciona
 
 `iPhone → USB (H.264 + PCM 48 kHz) → WinUSB → motor C++ → Media Foundation/GPU → Direct3D 11` y `PCM → WASAPI`.
 
 - `src/App`: interfaz en C#/.NET 10 con WPF. El video va en una ventana nativa que dibuja el motor.
+- `src/Control`: `IMPControl.exe`, ayudante en Python que convierte el ratón en toques.
 - `src/Driver`: `IMPDriver.exe`, asigna o devuelve el controlador de la interfaz de video.
 - `motor`: biblioteca C++20 de captura (ver `AVISOS.md`).
 - `instalador` y `compilar.ps1`: compilación Release x64 e instalador.

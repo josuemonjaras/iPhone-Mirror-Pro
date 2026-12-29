@@ -23,13 +23,18 @@
     <CheckBox x:Name="Full" Content="Iniciar en pantalla completa" Margin="0,4"/>
     <CheckBox x:Name="Stats" Content="Mostrar estadísticas sobre la imagen" Margin="0,4"/>
     <CheckBox x:Name="Remember" Content="Recordar mis preferencias" Margin="0,4"/>
+    <TextBlock Style="{StaticResource H}" Text="Control con el ratón y el teclado"/>
+    <CheckBox x:Name="Touch" Content="Usar el ratón y el teclado de este PC en el iPhone" Margin="0,4"/>
+    <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource L}" Text="Teclado del iPhone"/><ComboBox x:Name="Layout" Width="280"><ComboBoxItem>Español (Latinoamérica)</ComboBoxItem><ComboBoxItem>Español (España)</ComboBoxItem><ComboBoxItem>Otro (según la posición de la tecla)</ComboBoxItem></ComboBox></DockPanel>
+    <TextBlock Style="{StaticResource N}" Text="Clic: tocar  ·  Arrastrar: deslizar  ·  Rueda: desplazar  ·  Clic central: inicio  ·  Clic derecho: mostrar u ocultar los controles. Lo que escribas va al iPhone (Ctrl hace de Comando). Necesita el Modo de desarrollador del iPhone (Ajustes → Privacidad y seguridad)."/>
     <TextBlock Style="{StaticResource H}" Text="Controlador USB"/>
     <TextBlock Style="{StaticResource N}" Text="Para recibir la pantalla, la interfaz de video del iPhone usa WinUSB, incluido en Windows. Puedes devolverla a Apple, por ejemplo para compartir Internet por USB; después habrá que asignarla otra vez para ver la pantalla."/>
+    <CheckBox x:Name="Keep" Content="Mantener asignado (tarea de Windows con permiso de administrador)" Margin="0,4"/>
     <Button x:Name="Restore" Content="Restaurar controlador de Apple" HorizontalAlignment="Left" Margin="0,4"/>
     <TextBlock Style="{StaticResource H}" Text="Atajos"/>
-    <TextBlock Style="{StaticResource N}" Text="F11 o doble clic: pantalla completa  ·  Esc: salir  ·  M: silenciar  ·  ↑ ↓: volumen  ·  Ctrl+1 / Ctrl+2: monitor  ·  Ctrl+R: reconectar"/>
+    <TextBlock Style="{StaticResource N}" Text="F11 o doble clic: pantalla completa  ·  Esc: salir  ·  M: silenciar  ·  ↑ ↓: volumen  ·  Ctrl+1 / Ctrl+2: monitor  ·  Ctrl+R: reconectar  ·  Ctrl+T: control con el ratón. Con el control activo, el doble clic va al iPhone."/>
     <TextBlock Style="{StaticResource H}" Text="Acerca de"/>
-    <TextBlock Style="{StaticResource N}" Text="iPhone Mirror Pro 1.0.1. Todo se procesa en este PC: no usa Internet, no recopila datos y no guarda imagen ni sonido. Software libre bajo licencia GPL-3.0; incluye el motor de iPhoneMirror (RayrenSX) y libusb."/>
+    <TextBlock Style="{StaticResource N}" Text="iPhone Mirror Pro 1.1.0. La imagen y el sonido se procesan en este PC y no se guardan; no hay telemetría. Solo si activas el control con el ratón se usa Internet, con tu permiso, para descargar el componente de desarrollador y pedir su firma a Apple. Software libre bajo licencia GPL-3.0; incluye el motor de iPhoneMirror (RayrenSX), libusb y pymobiledevice3."/>
     <Button x:Name="Folder" Content="Abrir carpeta de registros" HorizontalAlignment="Left" Margin="0,4"/>
   </StackPanel></ScrollViewer>
 </Window>
