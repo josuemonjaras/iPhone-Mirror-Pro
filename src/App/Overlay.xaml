@@ -15,6 +15,7 @@
           <Button x:Name="Control" Style="{StaticResource IconButton}" Content="&#xE962;" ToolTip="Controlar el iPhone con el ratón (Ctrl+T)" AutomationProperties.Name="Controlar con el ratón"/>
           <Button x:Name="Scale" Style="{StaticResource IconButton}" Content="&#xE9A6;" ToolTip="Ajuste de imagen" AutomationProperties.Name="Ajuste de imagen"/>
           <Button x:Name="Monitors" Style="{StaticResource IconButton}" Content="&#xE7F4;" ToolTip="Elegir monitor (Ctrl+1 / Ctrl+2)" AutomationProperties.Name="Elegir monitor"/>
+          <Button x:Name="Watch" Style="{StaticResource IconButton}" Content="&#xE768;" ToolTip="Ver películas y series en Windows" AutomationProperties.Name="Ver en Windows"/>
           <Button x:Name="Reconnect" Style="{StaticResource IconButton}" Content="&#xE72C;" ToolTip="Reconectar iPhone (Ctrl+R)" AutomationProperties.Name="Reconectar iPhone"/>
           <Button x:Name="Gear" Style="{StaticResource IconButton}" Content="&#xE713;" ToolTip="Ajustes" AutomationProperties.Name="Ajustes"/>
           <Button x:Name="Full" Style="{StaticResource IconButton}" Content="&#xE740;" ToolTip="Pantalla completa (F11)" AutomationProperties.Name="Pantalla completa"/>

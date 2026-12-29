@@ -45,6 +45,7 @@ sealed class ControlService(Action<ControlState, string> changed)
             case "bloqueado": Set(ControlState.Bloqueado); break;
             case "modo": Set(ControlState.FaltaModo); break;
             case "permiso": Set(ControlState.FaltaPermiso); break;
+            case "nopegado": Log.Write("control: " + l); PasteFailed?.Invoke(); break;
             case "error": Set(ControlState.Error, l.Length > 6 ? l[6..] : ""); break;
         }
     }
@@ -69,6 +70,9 @@ sealed class ControlService(Action<ControlState, string> changed)
     public void Move(double u, double v, int turns) { if (!_down) return; var (x, y) = Native(u, v, turns); Send($"m {N(x)} {N(y)}"); }
     public void Up(double u, double v, int turns) { if (!_down) return; _down = false; var (x, y) = Native(u, v, turns); Send($"u {N(x)} {N(y)}"); }
     public void Home() => Send("b home");
+    /// <summary>Deja los elementos en el portapapeles del iPhone y pulsa Comando+V allí cuando ya han llegado.</summary>
+    public void Paste(IEnumerable<(string uti, byte[] data)> items) => Send("v " + string.Join(' ', items.Select(i => i.uti + " " + Convert.ToBase64String(i.data))));
+    public Action? PasteFailed { get; set; }
 
     // ---------- Teclado ----------
     readonly SortedSet<int> _mods = [], _sent = []; readonly Dictionary<int, int> _pressed = [];

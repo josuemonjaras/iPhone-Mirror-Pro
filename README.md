@@ -7,7 +7,7 @@ Aplicación de escritorio para duplicar la pantalla del iPhone y reproducir su a
 ## Instalación
 
 1. Instala Dispositivos Apple y conecta el iPhone desbloqueado con un cable USB de datos. Acepta la solicitud de confianza en el teléfono.
-2. Descarga [iPhoneMirrorPro-1.1.0-x64.exe](https://github.com/josuemonjaras/iPhone-Mirror-Pro/releases/download/v1.1.0/iPhoneMirrorPro-1.1.0-x64.exe) y verifica su SHA-256 con [SHA256SUMS.txt](https://github.com/josuemonjaras/iPhone-Mirror-Pro/releases/download/v1.1.0/SHA256SUMS.txt).
+2. Descarga [iPhoneMirrorPro-1.3.0-x64.exe](https://github.com/josuemonjaras/iPhone-Mirror-Pro/releases/download/v1.3.0/iPhoneMirrorPro-1.3.0-x64.exe) y verifica su SHA-256 con [SHA256SUMS.txt](https://github.com/josuemonjaras/iPhone-Mirror-Pro/releases/download/v1.3.0/SHA256SUMS.txt).
 3. Ejecuta el instalador. El motor requiere UsbDk y WinUSB en la interfaz de video. La instalación de controladores puede solicitar permisos de administrador. El instalador no tiene firma digital, así que Windows puede mostrar una advertencia.
 4. Cierra otras aplicaciones de duplicación y abre iPhone Mirror Pro. Si solicita asignar WinUSB, considera que puede afectar el uso compartido de Internet por cable. Puedes restaurar el controlador de Apple desde Ajustes.
 
@@ -16,6 +16,10 @@ Aplicación de escritorio para duplicar la pantalla del iPhone y reproducir su a
 Pulsa **F11** para entrar en pantalla completa y **Esc** para salir. Usa **Ctrl+1** o **Ctrl+2** para elegir monitor. El modo **Ajustar** conserva la imagen completa. En vertical deja bandas laterales. **Rellenar** recorta y **Estirar** cambia las proporciones.
 
 Con el **control** activo (**Ctrl+T**), el ratón toca y desliza en el iPhone y el teclado del PC escribe en él. Es opcional: requiere el Modo de desarrollador del iPhone, que reduce parte de su protección, y un componente de Apple que la app descarga con tu permiso. Es lo único que usa Internet, y envía a Apple identificadores del chip del iPhone para obtener su firma.
+
+Con el control activo, **Ctrl+V** pega en el iPhone la imagen, los archivos de imagen o el texto copiados en Windows. iOS puede pedir permiso cada vez.
+
+El video protegido (DRM) no se muestra en la ventana. El botón **▶** pausa el iPhone y abre el servicio oficial en Microsoft Edge.
 
 Consulta [la guía de uso](LEEME.md) para ver los demás atajos y solucionar problemas. La transmisión se probó con un iPhone Air en una PC con Windows 11 Pro. La tasa de cuadros varía con el contenido. Algunas apps restringen la captura de imagen o sonido.
 

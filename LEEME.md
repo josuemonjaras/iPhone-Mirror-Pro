@@ -32,7 +32,7 @@ Actívalo con el botón del ratón de la barra flotante, con **Ctrl+T** o en Aju
 | Clic central | Ir a inicio |
 | Clic derecho | Mostrar u ocultar la barra de controles |
 
-El **teclado del PC** escribe en el iPhone. Ctrl hace de Comando (Ctrl+C y Ctrl+V funcionan). Se escribe lo que marca cada tecla de tu PC (ñ, tildes, @…), según el teclado del iPhone que elijas en *Ajustes > Teclado del iPhone* (Latinoamérica, España u otro). Si cambias el teclado en el iPhone, reinícialo para que lo aplique. El latinoamericano de iOS no ofrece `<` ni `>`. F11, Esc (en pantalla completa), Ctrl+T, Ctrl+R, Ctrl+1 y Ctrl+2 siguen siendo de la app.
+El **teclado del PC** escribe en el iPhone. Ctrl hace de Comando (Ctrl+C y Ctrl+V funcionan). Se escribe lo que marca cada tecla de tu PC (ñ, tildes, @…), según el teclado del iPhone que elijas en *Ajustes > Teclado del iPhone* (Latinoamérica, España u otro). Si cambias el teclado en el iPhone, reinícialo para que lo aplique. **Pegar desde el PC:** copia una imagen (desde el navegador, un recorte de pantalla o hasta 10 archivos de imagen del Explorador) o un texto en Windows, toca el cuadro de texto en el iPhone y pulsa Ctrl+V. Lo copiado solo se lee en ese momento, va por el cable y no se guarda en el PC. La app del iPhone tiene que admitir pegar imágenes. El latinoamericano de iOS no ofrece `<` ni `>`. F11, Esc (en pantalla completa), Ctrl+T, Ctrl+R, Ctrl+1 y Ctrl+2 siguen siendo de la app.
 
 Con el control activo el doble clic va al iPhone; la pantalla completa sigue en F11.
 
@@ -61,7 +61,7 @@ Registros técnicos, sin contenido del iPhone: `%LOCALAPPDATA%\iPhoneMirrorPro`.
 
 ## Límites conocidos
 
-- **Contenido con DRM** (Netflix y similares): iOS lo envía en negro. No se intenta evitar.
+- **Contenido con DRM** (Netflix y similares): iOS no lo entrega por USB: sale en negro o con un aviso de HDCP. No se intenta evitar. El botón **Ver en Windows** de la barra pausa el iPhone y abre el servicio oficial en Microsoft Edge, donde entras con tu cuenta. Para volver, pulsa **Conectar**.
 - **Llamadas**: iOS corta el audio por USB durante una llamada. La app vuelve a pedirlo después.
 - **Pantalla quieta al conectar**: iOS no envía imagen hasta que algo se mueve; desliza la pantalla del iPhone.
 - **Teléfono en vertical**: en un monitor horizontal quedan bandas negras con el modo Ajustar.

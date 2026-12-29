@@ -36,9 +36,12 @@ sealed class MirrorService(Settings settings, nint video)
     void Post(Action a) { if (!_quit) _commands.Add(a); }
 
     int _driverTries; void Resume() => Post(() => { if (_userStopped) return; _hold = false; _retryAt = 0; _lastScan = -100000; _manual = true; });
-    public void Reconnect() => Post(() => { Close(); _driverTries = 0; _failures = 0; _retryAt = 0; _userStopped = _hold = false; _lastScan = -100000; _manual = true; });
+    public void Reconnect() => Post(() => { Close(); _driverTries = 0; _failures = 0; _retryAt = 0; _userStopped = _hold = _paused = false; _lastScan = -100000; _manual = true; });
     bool _manual;
     public void Disconnect() => Post(() => { Close(); _userStopped = true; });
+    /// <summary>Suelta el iPhone hasta que se pulse «Conectar». Al soltarlo reaparece en el USB: esa ausencia breve no quita la pausa.</summary>
+    public void Pause() => Post(() => { Close(); _userStopped = _paused = true; _pausedAt = Now; _lastScan = -100000; Log.Write("iPhone en pausa"); });
+    bool _paused; long _pausedAt;
     public void ApplyVideo() => Post(() => { if (_h != 0) { Video(); } });
     public void ApplyAudio() => Post(() => { if (_h != 0) Audio(); });
     public void ApplyOutput() => Post(() => Core.im_set_audio_output_device(_s.AudioDevice));
@@ -109,7 +112,8 @@ sealed class MirrorService(Settings settings, nint video)
         {
             // Reiniciar la conexión USB dura un instante; no se borra el dispositivo a la primera.
             if (++_absent < 3 && _dev != null) return;
-            _dev = null; _battery = null; _failures = _driverTries = 0; _retryAt = 0; _hold = _userStopped = false; _lastBattery = -100000;
+            _dev = null; _battery = null; _failures = _driverTries = 0; _retryAt = 0; _hold = false; _lastBattery = -100000;
+            if (Now - _pausedAt > 20000) _paused = false; _userStopped = _paused;
             Set(Phase.SinIphone, "Conecta tu iPhone", "Usa un cable USB-C de datos y desbloquea la pantalla."); return;
         }
         _absent = 0; var d = list[0];
@@ -123,7 +127,7 @@ sealed class MirrorService(Settings settings, nint video)
         }
         if (_hold || _userStopped || !_s.AutoConnect) ReadBattery(); // al conectar se lee después: activar el video corta esa consulta
         if (_hold) return; // El último mensaje explica qué hacer; no se insiste en bucle.
-        if (_userStopped || (!_s.AutoConnect && !_manual)) { Set(Phase.Listo, $"{ModelName()} listo", "Pulsa «Conectar» para ver la pantalla."); return; }
+        if (_userStopped || (!_s.AutoConnect && !_manual)) { Set(Phase.Listo, _paused ? "iPhone en pausa" : $"{ModelName()} listo", "Pulsa «Conectar» para ver la pantalla."); return; }
         if (Now < _retryAt) return;
         Open(d.Udid);
     }

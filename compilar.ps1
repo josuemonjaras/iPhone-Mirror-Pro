@@ -25,6 +25,6 @@ New-Item -ItemType Directory -Force "$app\Licencias" | Out-Null
 Copy-Item "$r\LICENSE" "$app\Licencias\GPL-3.0.txt"; Copy-Item "$r\motor\third_party\libusb\COPYING" "$app\Licencias\libusb-LGPL-2.1.txt"
 Paso 'Licencias de Python' { & $py "$r\src\Control\licencias.py" "$app\Licencias\control-python.txt" }
 Copy-Item "$r\AVISOS.md", "$r\motor\THIRD_PARTY_NOTICES.md", "$r\instalador\licencias\*" "$app\Licencias"; Copy-Item "$r\LEEME.md" $app
-Paso 'Codigo fuente' { & "$env:SystemRoot\System32\tar.exe" -a -c -f "$app\codigo-fuente.zip" -C $r LICENSE LEEME.md AVISOS.md compilar.ps1 src/App src/Driver src/Control motor instalador }
+Paso 'Codigo fuente' { & "$env:SystemRoot\System32\tar.exe" -a -c -f "$app\codigo-fuente.zip" --exclude "src/App/obj" --exclude "src/App/bin" -C $r LICENSE LEEME.md AVISOS.md compilar.ps1 src/App src/Driver src/Control motor instalador }
 if ($Iscc) { Paso 'Instalador' { & $Iscc /Qp "/DApp=$app" "/DUsbDk=$UsbDk" "/O$r\dist" "$r\instalador\iPhoneMirrorPro.iss" } }
 Write-Host "Listo: $app\iPhoneMirrorPro.exe"

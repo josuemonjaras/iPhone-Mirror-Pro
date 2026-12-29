@@ -21,7 +21,7 @@ public partial class MainWindow : Window
 
     internal MainWindow(Settings s, bool full)
     {
-        _s = s; _c = new(ControlChanged) { Layout = s.PhoneKeys, Missing = c => _o.Say($"El teclado del iPhone no tiene «{c}»") }; _wantFull = full || s.StartFullscreen; InitializeComponent(); Chrome();
+        _s = s; _c = new(ControlChanged) { Layout = s.PhoneKeys, Missing = c => _o.Say($"El teclado del iPhone no tiene «{c}»"), PasteFailed = () => _o.Say("El iPhone no aceptó lo copiado") }; _wantFull = full || s.StartFullscreen; InitializeComponent(); Chrome();
         SourceInitialized += OnReady; Loaded += OnLoaded;
         LocationChanged += (_, _) => Follow(); SizeChanged += (_, _) => Follow(); StateChanged += (_, _) => { Root.Margin = WindowState == WindowState.Maximized && !_full ? new(7) : new(0); MaxButton.Content = WindowState == WindowState.Maximized ? "\uE923" : "\uE922"; Follow(); };
         PreviewKeyDown += Keys_Down; MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 2 && !_c.Ready && e.GetPosition(Stage).Y >= 0) { ToggleFull(); e.Handled = true; } };
@@ -29,7 +29,7 @@ public partial class MainWindow : Window
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += Displays;
         _o.Volume.Value = s.Volume; _o.Volume.ValueChanged += (_, e) => SetVolume(e.NewValue, false);
         _o.Mute.Click += (_, _) => ToggleMute(); _o.Full.Click += (_, _) => ToggleFull(); _o.Gear.Click += (_, _) => OpenSettings();
-        _o.Reconnect.Click += (_, _) => Reconnect(); _o.Scale.Click += (_, _) => ScaleMenu(); _o.Monitors.Click += (_, _) => MonitorMenu();
+        _o.Reconnect.Click += (_, _) => Reconnect(); _o.Scale.Click += (_, _) => ScaleMenu(); _o.Monitors.Click += (_, _) => MonitorMenu(); _o.Watch.Click += (_, _) => WatchMenu();
         _o.Control.Click += (_, _) => SetControl(!_s.Control); _o.Home.Click += (_, _) => _c.Home();
         Stage.PreviewMouseDown += Touch_Down; Stage.PreviewMouseMove += Touch_Move; Stage.PreviewMouseUp += Touch_Up; Stage.LostMouseCapture += (_, _) => Lift(); Stage.PreviewMouseWheel += Touch_Wheel; _wheel.Tick += (_, _) => WheelStep();
         ComponentDispatcher.ThreadPreprocessMessage += Keys_Phone; Deactivated += (_, _) => _c.ReleaseKeys();
@@ -138,7 +138,22 @@ public partial class MainWindow : Window
         var l = (long)m.lParam; int vk = (int)m.wParam; var down = m.message is 0x100 or 0x104; var ctrl = (Win.GetKeyState(0x11) & 0x8000) != 0; var alt = (Win.GetKeyState(0x12) & 0x8000) != 0;
         if (down && (vk == 0x7A || vk == 0x73 && alt || vk == 0x1B && _full || ctrl && !alt && (vk is 'T' or 'R' or '1' or '2' or 0x61 or 0x62))) { _c.ReleaseKeys(); return; }
         if (down && (l & 1 << 30) != 0) { handled = true; return; } // la repetición la hace el propio iPhone
+        if (down && ctrl && !alt && (vk is 'C' or 'X')) PcClipboard.MarkSeen(); // lo próximo que se pegue será lo copiado en el iPhone
+        if (down && ctrl && !alt && vk == 'V' && PcClipboard.Fresh && PasteFromPc()) { handled = true; return; }
         if (_c.Key(vk, (int)(l >> 16) & 0xFF, (l & 1 << 24) != 0, down)) handled = m.message != 0x101; // si WPF no ve soltar la tecla, toma la siguiente F11 por una repetición
+    }
+
+    /// <summary>Pasa al iPhone lo copiado en Windows y lo pega. Devuelve false si no hay nada nuevo que pasar.</summary>
+    bool PasteFromPc()
+    {
+        try
+        {
+            var items = PcClipboard.Read(); if (items.Count == 0) { PcClipboard.MarkSeen(); return false; }
+            var image = items[0].uti != "public.utf8-plain-text"; if (image) _o.Say(items.Count == 1 ? "Pegando la imagen…" : $"Pegando {items.Count} imágenes…");
+            Log.Write($"pegar {(image ? "imagen" : "texto")} elementos={items.Count} bytes={items.Sum(i => (long)i.data.Length)}"); _c.Paste(items); PcClipboard.MarkSeen();
+        }
+        catch (Exception e) { Log.Write("pegar: " + e.GetType().Name); _o.Say(e is InvalidDataException ? "Son demasiado grandes para pegarlas (máximo 40 MB)" : "No se pudo leer lo copiado en el PC"); }
+        return true;
     }
 
     /// <summary>Posición (0 a 1) dentro de la imagen, con el mismo encuadre que usa el motor; fuera de ella puede salirse del rango.</summary>
@@ -333,6 +348,15 @@ public partial class MainWindow : Window
     void ScaleMenu() => Menu(_o.Scale, Enum.GetValues<ScaleMode>().Select(m => (ScaleNames[(int)m], _s.Scale == m, (Action)(() => SetScale(m)))));
     internal void SetScale(ScaleMode m) { _s.Scale = m; _m?.ApplyVideo(); SaveSoon(); }
     void MonitorMenu() { var here = _full ? _fullDevice : MonitorDesc.Of(_hwnd).Device; Menu(_o.Monitors, MonitorDesc.All().Select(m => (m.Title, m.Device == here, (Action)(() => GoMonitor(m.Number))))); }
+    // iOS no entrega por USB el video con DRM. Se abre el servicio oficial en Edge, que lo reproduce con la protección de Windows.
+    static readonly (string name, string url)[] Services = [("Netflix", "https://www.netflix.com/"), ("Disney+", "https://www.disneyplus.com/"), ("Prime Video", "https://www.primevideo.com/"), ("HBO Max", "https://www.hbomax.com/"), ("Apple TV", "https://tv.apple.com/")];
+    void WatchMenu() => Menu(_o.Watch, Services.Select(s => ($"Ver {s.name} en Edge", false, (Action)(() => Watch(s.name, s.url)))));
+    void Watch(string name, string url)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("microsoft-edge:" + url) { UseShellExecute = true })?.Dispose(); }
+        catch (Exception e) { Log.Write("abrir servicio: " + e.Message); _o.Say("No se pudo abrir Microsoft Edge"); return; }
+        Log.Write("ver en Windows"); if (_full) ExitFull(); if (_snap.Phase == Phase.Transmitiendo) _m?.Pause();
+    }
     void OpenSettings()
     {
         if (_settings != null) { _settings.Activate(); return; }

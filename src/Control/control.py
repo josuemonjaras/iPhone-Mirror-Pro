@@ -2,11 +2,12 @@
 """Ayudante de control de iPhone Mirror Pro: convierte órdenes de la app en toques del iPhone por USB.
 
 Uso: IMPControl <udid> [--red]
-Entrada (una orden por línea): d x y borde | m x y | u x y | b home|lock | k [teclas pulsadas] | fin   (x, y entre 0 y 1, en vertical)
-Salida: listo | modo | permiso | preparando | bloqueado | error <texto>
+Entrada (una orden por línea): d x y borde | m x y | u x y | b home|lock | k [teclas pulsadas] | v tipo base64 … | fin   (x, y entre 0 y 1, en vertical)
+Salida: listo | modo | permiso | preparando | bloqueado | nopegado <texto> | error <texto>
 Sin --red nunca se conecta a Internet: si hace falta la firma de Apple responde «permiso» y termina.
 """
 import asyncio
+import base64
 import contextlib
 import sys
 import threading
@@ -46,7 +47,21 @@ def reader(loop, queue):
     loop.call_soon_threadsafe(queue.put_nowait, ["fin"])
 
 
-async def serve(hid, queue):
+async def paste(rsd, pairs):
+    """Pone en el portapapeles del iPhone lo copiado en el PC."""
+    from pymobiledevice3.remote.core_device.pasteboard_service import PasteboardService, data_item, text_item
+
+    items = []
+    for uti, data in zip(pairs[::2], pairs[1::2]):
+        raw = base64.b64decode(data)
+        items.append(text_item(raw.decode("utf-8")) if uti == "public.utf8-plain-text" else data_item(uti, raw))
+    async with PasteboardService(rsd) as board:
+        reply = await board.set(items)
+    if reply.get("command") != "SET_REPLY":
+        raise RuntimeError("respuesta inesperada")
+
+
+async def serve(rsd, hid, queue):
     held = set()  # teclas pulsadas (usos HID de la página 7)
     down = None  # (x, y, borde) del dedo apoyado
     try:
@@ -67,6 +82,19 @@ async def serve(hid, queue):
                 for u in sorted(now - held, reverse=True):
                     await hid.send_button(7, u, 1)
                 held = now
+                continue
+            if c[0] == "v":
+                try:
+                    await asyncio.wait_for(paste(rsd, c[1:]), 25)
+                except Exception as e:  # noqa: BLE001 - sin el contenido nuevo no se pega el anterior
+                    say(f"nopegado {type(e).__name__}")
+                    continue
+                keys = [0x19] if 0xE3 in held else [0xE3, 0x19]
+                for u in keys:
+                    await hid.send_button(7, u, 1)
+                await asyncio.sleep(HOLD)
+                for u in reversed(keys):
+                    await hid.send_button(7, u, 2)
                 continue
             if c[0] == "b":
                 code = {"home": 0x40, "lock": 0x30}[c[1]]
@@ -119,7 +147,7 @@ async def main(udid, online):
             if await image_ready(rsd):
                 async with IndigoHIDService(rsd) as hid:
                     say("listo")
-                    await serve(hid, queue)
+                    await serve(rsd, hid, queue)
                 return
             if attempt:
                 break

@@ -5,7 +5,7 @@
 [Setup]
 AppId={{7D5A0B1C-3E64-4F0B-9B57-6C1E2A90D4F1}
 AppName=iPhone Mirror Pro
-AppVersion=1.1.0
+AppVersion=1.3.0
 AppPublisher=iPhone Mirror Pro
 DefaultDirName={autopf}\iPhone Mirror Pro
 DisableProgramGroupPage=yes
@@ -13,7 +13,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.19041
-OutputBaseFilename=iPhoneMirrorPro-1.1.0-x64
+OutputBaseFilename=iPhoneMirrorPro-1.3.0-x64
 SetupIconFile=..\src\App\app.ico
 UninstallDisplayIcon={app}\iPhoneMirrorPro.exe
 LicenseFile=..\LICENSE
@@ -43,6 +43,28 @@ Filename: "{app}\iPhoneMirrorPro.exe"; Description: "Abrir iPhone Mirror Pro"; F
 function FaltaUsbDk: Boolean;
 begin
   Result := not RegKeyExists(HKLM, 'SYSTEM\CurrentControlSet\Services\UsbDk');
+end;
+{ La app necesita unos segundos para devolver el iPhone a su modo USB normal; cerrarla a la fuerza lo deja sin enviar imagen. }
+procedure CerrarApp;
+var i: Integer; h: HWND;
+begin
+  for i := 1 to 100 do
+  begin
+    if not CheckForMutexes('iPhoneMirrorPro.Instancia') then exit;
+    h := FindWindowByWindowName('iPhone Mirror Pro');
+    if (i = 1) and (h <> 0) then PostMessage(h, $0010, 0, 0);
+    Sleep(200);
+  end;
+end;
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  CerrarApp;
+  Result := '';
+end;
+function InitializeUninstall: Boolean;
+begin
+  CerrarApp;
+  Result := True;
 end;
 procedure CurUninstallStepChanged(Paso: TUninstallStep);
 var rc: Integer;
