@@ -6,7 +6,7 @@ using System.Text;
 namespace IMP;
 
 enum PhoneKeys { Latinoamerica, Espana, Otro }
-enum ControlState { Apagado, Iniciando, Preparando, Bloqueado, Listo, FaltaModo, FaltaPermiso, Error }
+enum ControlState { Apagado, Iniciando, Preparando, Bloqueado, Listo, FaltaModo, FaltaPermiso, NoDisponible, Error }
 
 /// <summary>
 /// Lleva el ratón al iPhone por el mismo cable. Un proceso ayudante (IMPControl.exe) mantiene abierto el servicio
@@ -44,6 +44,7 @@ sealed class ControlService(Action<ControlState, string> changed)
             case "preparando": Set(ControlState.Preparando); break;
             case "bloqueado": Set(ControlState.Bloqueado); break;
             case "modo": Set(ControlState.FaltaModo); break;
+            case "nodisponible": Set(ControlState.NoDisponible); break;
             case "permiso": Set(ControlState.FaltaPermiso); break;
             case "nopegado": Log.Write("control: " + l); PasteFailed?.Invoke(); break;
             case "error": Set(ControlState.Error, l.Length > 6 ? l[6..] : ""); break;

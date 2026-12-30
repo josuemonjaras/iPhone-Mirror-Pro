@@ -2,6 +2,7 @@
 // iPhone Mirror Pro - asigna WinUSB (incluido en Windows) SOLO a la interfaz de
 // video del iPhone (clase FF, subclase 2A) y permite devolverla al controlador de Apple.
 //   IMPDriver status | install [log] | restore [log] | auto <log> <SID> | auto-off [log]
+//   IMPDriver preparar <log> <SID|-> <UsbDk.msi|-> <Apple.msi|-> <media|->   (lo usa el instalador)
 // "auto" deja una tarea de Windows que repite SOLO "install" cuando la app la inicia.
 #include <windows.h>
 #include <setupapi.h>
@@ -10,6 +11,7 @@
 #include <initguid.h>
 #include <devpkey.h>
 #include <sddl.h>
+#include <wincrypt.h>
 #include <cstdio>
 #include <cwctype>
 #include <string>
@@ -93,11 +95,12 @@ static std::wstring taskDir(){ // del registro de la maquina: una variable de en
     wchar_t p[MAX_PATH]{}; DWORD n=sizeof p-2; if(RegGetValueW(HKEY_LOCAL_MACHINE,L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion",L"ProgramFilesDir",RRF_RT_REG_SZ,nullptr,p,&n)) return {};
     return std::wstring(p)+L"\\iPhone Mirror Pro Controlador";
 }
-static int schtasks(const std::wstring& args){
-    wchar_t sys[MAX_PATH]{}; GetSystemDirectoryW(sys,MAX_PATH); const auto exe=std::wstring(sys)+L"\\schtasks.exe"; auto line=L"\""+exe+L"\" "+args;
+static int system32(const wchar_t* program, const std::wstring& args, DWORD wait){
+    wchar_t sys[MAX_PATH]{}; GetSystemDirectoryW(sys,MAX_PATH); const auto exe=std::wstring(sys)+L"\\"+program; auto line=L"\""+exe+L"\" "+args;
     STARTUPINFOW si{}; si.cb=sizeof si; PROCESS_INFORMATION pi{}; if(!CreateProcessW(exe.c_str(),line.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,sys,&si,&pi)) return -1;
-    DWORD rc=(DWORD)-1; WaitForSingleObject(pi.hProcess,30000); GetExitCodeProcess(pi.hProcess,&rc); CloseHandle(pi.hThread); CloseHandle(pi.hProcess); return (int)rc;
+    DWORD rc=(DWORD)-1; WaitForSingleObject(pi.hProcess,wait); GetExitCodeProcess(pi.hProcess,&rc); CloseHandle(pi.hThread); CloseHandle(pi.hProcess); return (int)rc;
 }
+static int schtasks(const std::wstring& args){ return system32(L"schtasks.exe",args,30000); }
 static int autoOff(){
     const auto name=L"/tn \""+std::wstring(kTask)+L"\""; const bool had=schtasks(L"/query "+name)==0; const int r=had?schtasks(L"/delete /f "+name):0;
     const auto dir=taskDir(); if(!dir.empty()&&!r){ for(auto x:{L"\\IMPDriver.exe",L"\\controlador.log",L"\\tarea.xml"}) DeleteFileW((dir+x).c_str()); RemoveDirectoryW(dir.c_str()); }
@@ -119,8 +122,76 @@ static int autoOn(const wchar_t* sid){
     const int r=schtasks(L"/create /f /tn \""+std::wstring(kTask)+L"\" /xml \""+file+L"\""); DeleteFileW(file.c_str());
     fwprintf(out,L"tarea creada rc=%d\n",r); if(r){ DeleteFileW(exe.c_str()); RemoveDirectoryW(dir.c_str()); return 14; } return 0;
 }
+// ---- Preparar el PC desde el instalador, con un solo permiso de administrador ----
+// Solo se instalan estos dos paquetes exactos, reconocidos por su SHA-256.
+static const wchar_t kUsbDk[] = L"91f6f695e1e13c656024e6d3b55620bf08d8835ef05ee0496935ba6bb62466a5"; // UsbDk 1.0.22 x64, Red Hat
+static const wchar_t kApple[] = L"b60533fb54e7bd81ffc52d99678a9cce04e58cb54a76281bd7b1309f20d360e9"; // Apple Mobile Device Support 19.4.0.10 x64, Apple
+static std::wstring sha256(HANDLE h){
+    HCRYPTPROV p{}; HCRYPTHASH k{}; std::wstring r; if(!CryptAcquireContextW(&p,nullptr,nullptr,PROV_RSA_AES,CRYPT_VERIFYCONTEXT)) return r;
+    if(CryptCreateHash(p,CALG_SHA_256,0,0,&k)){
+        std::vector<BYTE> b(1<<16); DWORD n{}; bool ok; while((ok=ReadFile(h,b.data(),(DWORD)b.size(),&n,nullptr))&&n) if(!CryptHashData(k,b.data(),n,0)){ ok=false; break; }
+        BYTE d[32]; DWORD s=sizeof d; if(ok&&CryptGetHashParam(k,HP_HASHVAL,d,&s,0)) for(BYTE x:d){ wchar_t c[3]; swprintf_s(c,L"%02x",x); r+=c; }
+        CryptDestroyHash(k);
+    }
+    CryptReleaseContext(p,0); return r;
+}
+static bool reboot3010=false;
+static bool msi(const wchar_t* file, const wchar_t* expected){
+    // Abierto sin permitir escribir ni borrar: lo comprobado es lo que se instala.
+    HANDLE h=CreateFileW(file,GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,0,nullptr); if(h==INVALID_HANDLE_VALUE){ fwprintf(out,L"abrir error=%lu\n",GetLastError()); return false; }
+    int r=-1; if(sha256(h)!=expected) fwprintf(out,L"el archivo no es el esperado\n"); else for(int i=0;i<10;++i){ r=system32(L"msiexec.exe",L"/i \""+std::wstring(file)+L"\" /qn /norestart",600000); if(r!=1618) break; Sleep(6000); } // 1618: hay otra instalacion en marcha
+    CloseHandle(h); fwprintf(out,L"msi rc=%d\n",r); fflush(out); if(r==3010||r==1641) reboot3010=true; return r==0||r==3010||r==1641||r==1638;
+}
+static bool usbdkFiles(){ wchar_t p[MAX_PATH]{}; GetSystemDirectoryW(p,MAX_PATH); return GetFileAttributesW((std::wstring(p)+L"\\UsbDkHelper.dll").c_str())!=INVALID_FILE_ATTRIBUTES; }
+/// Al desinstalar UsbDk puede quedar su servicio sin los archivos, y entonces no se deja instalar de nuevo.
+/// Devuelve true si habia restos.
+static bool usbdkOrphan(){
+    if(usbdkFiles()) return false;
+    SC_HANDLE m=OpenSCManagerW(nullptr,nullptr,SC_MANAGER_CONNECT), s=m?OpenServiceW(m,L"UsbDk",SERVICE_STOP|SERVICE_QUERY_STATUS|DELETE):nullptr; const bool r=s!=nullptr; SERVICE_STATUS st{};
+    if(s){
+        ControlService(s,SERVICE_CONTROL_STOP,&st); for(int i=0;i<20&&QueryServiceStatus(s,&st)&&st.dwCurrentState!=SERVICE_STOPPED;++i) Sleep(250);
+        const BOOL del=DeleteService(s); fwprintf(out,L"restos de UsbDk: estado=%lu borrado=%d error=%lu\n",st.dwCurrentState,del,del?0:GetLastError()); CloseServiceHandle(s);
+    }
+    if(m) CloseServiceHandle(m); if(r) Sleep(1000); return r;
+}
+/// Para o inicia el servicio clasico de Apple. Al pararlo devuelve si estaba en marcha.
+static bool appleService(bool start){
+    SC_HANDLE m=OpenSCManagerW(nullptr,nullptr,SC_MANAGER_CONNECT), s=m?OpenServiceW(m,L"Apple Mobile Device Service",SERVICE_START|SERVICE_STOP|SERVICE_QUERY_STATUS):nullptr; bool r=false; SERVICE_STATUS st{};
+    if(s){
+        if(start) r=StartServiceW(s,0,nullptr);
+        else if(QueryServiceStatus(s,&st)&&st.dwCurrentState!=SERVICE_STOPPED){ r=true; ControlService(s,SERVICE_CONTROL_STOP,&st); for(int i=0;i<60&&QueryServiceStatus(s,&st)&&st.dwCurrentState!=SERVICE_STOPPED;++i) Sleep(250); }
+        CloseServiceHandle(s);
+    }
+    if(m) CloseServiceHandle(m); return r;
+}
+/// UsbDk solo contesta si Windows lo ha enganchado al concentrador USB.
+static bool usbdkWorks(){
+    wchar_t p[MAX_PATH]{}; GetSystemDirectoryW(p,MAX_PATH); HMODULE m=LoadLibraryExW((std::wstring(p)+L"\\UsbDkHelper.dll").c_str(),nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32); if(!m) return false;
+    auto list=(BOOL(WINAPI*)(void**,ULONG*))GetProcAddress(m,"UsbDk_GetDevicesList"); auto release=(void(WINAPI*)(void*))GetProcAddress(m,"UsbDk_ReleaseDevicesList"); bool ok=false;
+    for(int i=0;list&&!ok&&i<20;++i){ void* d{}; ULONG n{}; ok=list(&d,&n); if(ok){ if(d&&release) release(d); } else Sleep(500); }
+    FreeLibrary(m); fwprintf(out,L"usbdk responde=%d\n",ok); return ok;
+}
+/// Devuelve la suma de lo que fallo (1 UsbDk, 2 Apple, 4 multimedia, 8 tarea) y 256 si hace falta reiniciar.
+static int prepare(const wchar_t* sid, const wchar_t* usbdk, const wchar_t* apple, const wchar_t* media){
+    auto on=[](const wchar_t* s){ return wcscmp(s,L"-")!=0; }; int bad=0;
+    // UsbDk va primero y con el servicio de Apple parado: si este tiene abierto el USB, Windows no deja
+    // reiniciar el concentrador y UsbDk queda instalado pero sin funcionar.
+    if(on(usbdk)){
+        const bool was=appleService(false), orphan=usbdkOrphan();
+        if(!msi(usbdk,kUsbDk)){ bad|=1; if(orphan) reboot3010=true; } else if(!usbdkWorks()){ fwprintf(out,L"UsbDk no responde: hace falta reiniciar\n"); reboot3010=true; }
+        if(was) appleService(true);
+    }
+    if(on(apple)){
+        if(!msi(apple,kApple)) bad|=2;
+        else if(appleService(false)) appleService(true);
+    }
+    if(on(media)){ const int r=system32(L"dism.exe",L"/online /quiet /norestart /add-capability /capabilityname:Media.MediaFeaturePack~~~~0.0.1.0",1200000); fwprintf(out,L"multimedia rc=%d\n",r); if(r==3010) reboot3010=true; else if(r) bad|=4; }
+    if(on(sid)&&autoOn(sid)) bad|=8;
+    return bad|(reboot3010?256:0);
+}
 int wmain(int c, wchar_t** a){
     if(c<2) return 1; const std::wstring cmd=a[1]; if(c>2) _wfopen_s(&out,a[2],L"w, ccs=UTF-8"); if(!out) return 2;
+    if(cmd==L"preparar"){ const int r=c>6?prepare(a[3],a[4],a[5],a[6]):16; fwprintf(out,L"rc=%d\n",r); if(out!=stdout) fclose(out); return r; }
     if(cmd==L"auto"||cmd==L"auto-off"||cmd==L"restore"){
         const int r=cmd==L"auto"?(c>3?autoOn(a[3]):1):autoOff();
         if(cmd!=L"restore"&&(r||cmd==L"auto-off")){ fwprintf(out,L"rc=%d\n",r); return r; }
@@ -130,11 +201,12 @@ int wmain(int c, wchar_t** a){
     SP_DEVINFO_DATA d{}; d.cbSize=sizeof d; int rc=2, n=0;
     for(DWORD i=0; SetupDiEnumDeviceInfo(s,i,&d); ++i){
         wchar_t id[512]{}; SetupDiGetDeviceInstanceIdW(s,&d,id,512,nullptr);
-        if(upper(id).find(L"USB\\VID_05AC&PID_12A8&MI_02\\")!=0) continue;
+        // La interfaz de video se reconoce por su clase; el numero puede cambiar entre modelos de iPhone.
+        const auto u=upper(id); if(u.find(L"USB\\VID_05AC&PID_12")!=0||u.find(L"&MI_")==std::wstring::npos||(!isVideo(s,d)&&u.find(L"PID_12A8&MI_02\\")==std::wstring::npos)) continue;
         ++n; show(L"antes:",s,d);
         rc = assign?install(s,d): cmd==L"restore"?restore(s,d):0;
         if(assign){ Sleep(1500); show(L"despues:",s,d); }
     }
-    if(!n) fwprintf(out,L"Interfaz MI_02 no presente\n"); fwprintf(out,L"rc=%d\n",rc); if(out!=stdout) fclose(out);
+    if(!n) fwprintf(out,L"Interfaz de video no presente\n"); fwprintf(out,L"rc=%d\n",rc); if(out!=stdout) fclose(out);
     SetupDiDestroyDeviceInfoList(s); return rc;
 }

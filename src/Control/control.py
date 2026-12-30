@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Ayudante de control de iPhone Mirror Pro: convierte órdenes de la app en toques del iPhone por USB.
 
-Uso: IMPControl <udid> [--red]
+Uso: IMPControl <udid> [--red | --emparejar]
 Entrada (una orden por línea): d x y borde | m x y | u x y | b home|lock | k [teclas pulsadas] | v tipo base64 … | fin   (x, y entre 0 y 1, en vertical)
-Salida: listo | modo | permiso | preparando | bloqueado | nopegado <texto> | error <texto>
+Salida: listo | modo | nodisponible | permiso | preparando | bloqueado | nopegado <texto> | error <texto>
+--emparejar solo pide «Confiar» en el iPhone y termina con «emparejado» o «rechazado».
 Sin --red nunca se conecta a Internet: si hace falta la firma de Apple responde «permiso» y termina.
 """
 import asyncio
@@ -123,6 +124,33 @@ async def serve(rsd, hid, queue):
                 await hid.send_digitizer(down[0], down[1], 2, edge=down[2])
 
 
+async def pair(udid):
+    """Pide «Confiar» sin depender de ninguna app de Apple. La clave solo la guarda el servicio USB de Apple."""
+    from pymobiledevice3 import exceptions as ex
+    from pymobiledevice3 import lockdown as ld
+
+    async def nowhere(self):  # sin copia propia de la clave en la carpeta del usuario
+        return None
+
+    ld.LockdownClient.save_pair_record = nowhere
+    serial = await find(udid)
+    for _ in range(60):
+        client = await ld.create_using_usbmux(serial=serial, autopair=False)
+        try:
+            if not client.paired:
+                await client.pair(timeout=120)
+            say("emparejado")
+            return
+        except ex.UserDeniedPairingError:
+            say("rechazado")
+            return
+        except (ex.PasswordRequiredError, ex.PairingDialogResponsePendingError):
+            say("bloqueado")
+        finally:
+            await client.close()
+        await asyncio.sleep(3)
+
+
 async def main(udid, online):
     from pymobiledevice3.lockdown import create_using_usbmux
     from pymobiledevice3.remote.core_device.hid_service import IndigoHIDService
@@ -135,6 +163,10 @@ async def main(udid, online):
     serial = await find(udid)
     lockdown = await create_using_usbmux(serial=serial, autopair=False)
     try:
+        # El servicio de toques va por un túnel que iOS ofrece desde la 17.4.
+        if tuple(int(n) for n in (lockdown.product_version.split(".") + ["0"])[:2]) < (17, 4):
+            say("nodisponible")
+            return
         if not await lockdown.get_developer_mode_status():
             with contextlib.suppress(Exception):  # hace visible el interruptor en Ajustes
                 await AmfiService(lockdown).reveal_developer_mode_option_in_ui()
@@ -168,12 +200,12 @@ async def main(udid, online):
                         told = True
                     await asyncio.sleep(3)
         await asyncio.sleep(1)
-    raise RuntimeError("el iPhone no ofrece el servicio de toques")
+    say("nodisponible")
 
 
 if __name__ == "__main__":
     try:
-        asyncio.run(main(sys.argv[1], "--red" in sys.argv[2:]))
+        asyncio.run(pair(sys.argv[1]) if "--emparejar" in sys.argv[2:] else main(sys.argv[1], "--red" in sys.argv[2:]))
     except KeyboardInterrupt:
         pass
     except BaseException as e:  # noqa: BLE001 - la app muestra el motivo

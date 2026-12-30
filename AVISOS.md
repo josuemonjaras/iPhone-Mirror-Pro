@@ -15,6 +15,8 @@ iPhone Mirror Pro se distribuye bajo **GPL-3.0** (archivo `LICENSE`), porque inc
 | Python 3.11 | python.org | PSF-2.0 | Ejecuta `IMPControl.exe`, empaquetado con PyInstaller |
 | Imagen de desarrollador de iOS | Apple | Apple | **No se incluye**: se descarga, con permiso, al activar el control |
 | WinUSB | Incluido en Windows | Microsoft | Controlador de la interfaz de video |
+| Runtime de Visual C++ (`VCRUNTIME140.dll`) | Redistribuible de Microsoft | Microsoft | Lo usa libusb |
+| Apple Mobile Device Support | Licencia de Apple; **no se incluye**, se descarga de apple.com al instalar | Apple Inc. | Servicio USB de Apple |
 
 Los textos completos están en la carpeta `Licencias` del programa y, en el código fuente, en `instalador/licencias`, `LICENSE` y `motor/third_party`.
 

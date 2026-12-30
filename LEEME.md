@@ -1,10 +1,14 @@
 # iPhone Mirror Pro
 
-Muestra la pantalla completa del iPhone y reproduce su audio en Windows 11, solo por cable USB. También permite **mover el iPhone con el ratón**, por el mismo cable. La imagen y el sonido no salen del PC ni se guardan; sin cuentas y sin telemetría.
+Muestra la pantalla completa del iPhone y reproduce su audio en Windows 10 y 11, solo por cable USB. También permite **mover el iPhone con el ratón**, por el mismo cable. La imagen y el sonido no salen del PC ni se guardan; sin cuentas y sin telemetría.
+
+## Instalarlo
+
+Haz doble clic en el instalador. Comprueba qué le falta al PC, lo instala y pide permiso de administrador **una sola vez**. Hace falta Internet si el PC no tiene el servicio USB de Apple (38 MB): su licencia no permite incluirlo, así que se descarga de apple.com y se comprueba que sea el archivo exacto. Si Windows muestra «Windows protegió su PC», es porque el instalador no lleva firma digital comercial: *Más información > Ejecutar de todas formas*.
 
 ## Usarlo
 
-1. Conecta el iPhone con un cable USB-C **de datos** y desbloquéalo.
+1. Conecta el iPhone con un cable **de datos** (USB-C o Lightning) y desbloquéalo. El instalador te pedirá desenchufarlo antes de empezar; conéctalo cuando termine.
 2. La primera vez, toca **Confiar** en el iPhone y escribe tu código.
 3. Abre **iPhone Mirror Pro**. Se conecta solo en unos segundos.
 
@@ -39,21 +43,27 @@ Con el control activo el doble clic va al iPhone; la pantalla completa sigue en 
 La primera vez:
 
 1. En el iPhone: **Ajustes > Privacidad y seguridad > Modo de desarrollador**, actívalo y reinicia. Reduce parte de la protección del iPhone mientras está activo; se quita en el mismo sitio.
-2. La app pide permiso para instalar un componente de Apple. Lo descarga de GitHub y pide su firma a Apple, a la que envía identificadores del chip del iPhone. **Es lo único que usa Internet** y puede repetirse al reiniciar el iPhone.
+2. La app pide permiso para instalar un componente de Apple. Lo descarga de GitHub y pide su firma a Apple, a la que envía identificadores del chip del iPhone. Aparte de la instalación, **es lo único que usa Internet** y puede repetirse al reiniciar el iPhone.
 
 ## Qué necesita
 
-- Windows 11 x64 y la aplicación **Dispositivos Apple** de Microsoft Store (aporta el servicio USB de Apple).
-- **UsbDk**: activa el modo de video del iPhone. El instalador lo ofrece si falta.
-- **WinUSB** en la interfaz de video del iPhone. Si falta, la app muestra el botón **Asignar controlador**. Mientras esté asignado, compartir Internet por USB puede no funcionar. Windows puede devolverla a Apple cada vez que reaparece; por eso ese botón crea también la tarea **iPhone Mirror Pro - Controlador**, que se ejecuta como SYSTEM desde `Archivos de programa` y solo repite esa asignación cuando la app la inicia. Se quita en *Ajustes > Mantener asignado* o al desinstalar. Todo se revierte en *Ajustes > Restaurar controlador de Apple*.
+El instalador pone lo que falte:
+
+- **Windows 10 (versión 1809 o posterior) u 11, de 64 bits**, con procesador Intel o AMD. No funciona en Windows de 32 bits ni ARM.
+- **iPhone**: la pantalla y el audio usan una función que iOS ofrece por cable desde hace años; el control con ratón y teclado necesita iOS 17.4 o posterior. Probado solo con un iPhone Air (iOS 26).
+- **Servicio USB de Apple**: vale el que instala este programa, iTunes o **Dispositivos Apple** de Microsoft Store.
+- **UsbDk**: activa el modo de video del iPhone.
+- **Funciones multimedia**: solo faltan en las ediciones N de Windows.
+- **WinUSB** en la interfaz de video del iPhone. El instalador lo deja preparado; si falta, la app muestra el botón **Asignar controlador**. Mientras esté asignado, compartir Internet por USB puede no funcionar. Windows puede devolverla a Apple cada vez que reaparece; por eso ese botón crea también la tarea **iPhone Mirror Pro - Controlador**, que se ejecuta como SYSTEM desde `Archivos de programa` y solo repite esa asignación cuando la app la inicia. Se quita en *Ajustes > Mantener asignado* o al desinstalar. Todo se revierte en *Ajustes > Restaurar controlador de Apple*.
 
 ## Si algo falla
 
 | Mensaje | Qué hacer |
 |---|---|
 | Conecta tu iPhone | Prueba otro cable o puerto; muchos cables solo cargan |
-| Toca «Confiar» | Desbloquea el iPhone; si no sale el aviso, abre Dispositivos Apple |
-| Iniciando el servicio USB de Apple | Abre Dispositivos Apple una vez |
+| Toca «Confiar» | Desbloquea el iPhone; si no sale el aviso, pulsa el botón de la app |
+| Iniciando el servicio USB de Apple | Abre Dispositivos Apple una vez, o reinicia el PC |
+| Falta el componente USB de Apple | Ejecuta otra vez el instalador con Internet |
 | El iPhone no envió imagen | Desbloquéalo, pulsa Conectar; si sigue, reconecta el cable |
 | Otra aplicación está usando la pantalla | Cierra USB Mirror |
 

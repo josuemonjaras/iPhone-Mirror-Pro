@@ -79,9 +79,9 @@ public partial class MainWindow : Window
         {
             if (was == Phase.Transmitiendo) { Video.Visibility = Visibility.Hidden; Win.SetThreadExecutionState(0x80000000); }
             Panel.Visibility = Visibility.Visible; PanelTitle.Text = s.Title; PanelText.Text = s.Detail; _o.Info.Text = s.Device.Length > 0 ? $"{s.Device}{(s.Ios.Length > 0 ? $"  ·  iOS {s.Ios}" : "")}" : "Sin iPhone";
-            Busy.Visibility = s.Phase is Phase.Conectando or Phase.Iniciando or Phase.ServicioApple ? Visibility.Visible : Visibility.Collapsed;
+            Busy.Visibility = s.Phase is Phase.Conectando or Phase.Iniciando or Phase.ServicioApple or Phase.SinRespuesta ? Visibility.Visible : Visibility.Collapsed;
             PanelIcon.Text = s.Phase switch { Phase.SinConfianza => "\uE72E", Phase.Error or Phase.FaltaControlador or Phase.FaltaUsbDk => "\uE7BA", _ => "\uE8EA" };
-            var t = s.Phase switch { Phase.Listo or Phase.Error => "Conectar", Phase.FaltaControlador => "Asignar controlador", Phase.SinConfianza or Phase.ServicioApple => "Abrir Dispositivos Apple", _ => null };
+            var t = s.Phase switch { Phase.Listo or Phase.Error => "Conectar", Phase.FaltaControlador => "Asignar controlador", Phase.SinConfianza => AppleUsb.Classic ? "Volver a pedir confianza" : "Abrir Dispositivos Apple", Phase.ServicioApple => AppleUsb.Installed ? (AppleUsb.StoreApp != null ? "Abrir Dispositivos Apple" : null) : "Instalar Dispositivos Apple", _ => null };
             PanelButton.Content = t; PanelButton.Visibility = t == null ? Visibility.Collapsed : Visibility.Visible;
         }
         _o.ShowStats(live && _s.ShowStats);
@@ -114,6 +114,7 @@ public partial class MainWindow : Window
             case ControlState.Bloqueado: _o.Say("Desbloquea el iPhone para terminar"); break;
             case ControlState.Listo: _controlTries = 0; _movedAt = 0; _o.Say("Ya puedes usar el ratón y el teclado\nClic derecho: controles"); break;
             case ControlState.Error when _controlTries >= 4: _o.Say("No se pudo activar el control"); break;
+            case ControlState.NoDisponible: _o.Say("Este iPhone solo admite ver la pantalla:\nel control necesita iOS 17.4 o posterior"); break;
             case ControlState.FaltaModo: Dispatcher.BeginInvoke(AskMode); break;
             case ControlState.FaltaPermiso: Dispatcher.BeginInvoke(AskOnline); break;
         }
@@ -198,7 +199,7 @@ public partial class MainWindow : Window
     void WheelEnd() { if (!_wheel.IsEnabled) return; _wheel.Stop(); _c.Up(_wheelAt.X, _wheelAt.Y, _snap.Turns); }
     async void PanelButton_Click(object _, RoutedEventArgs e)
     {
-        if (_snap.Phase is Phase.SinConfianza or Phase.ServicioApple) { MirrorService.OpenAppleDevices(); return; }
+        if (_snap.Phase is Phase.SinConfianza or Phase.ServicioApple) { if (_snap.Phase == Phase.SinConfianza && AppleUsb.Classic) _m?.AskTrust(); else if (AppleUsb.Installed) AppleUsb.Open(); else AppleUsb.Store(); return; }
         if (_snap.Phase == Phase.FaltaControlador && await Driver(_s.KeepDriver ? "auto" : "install") != 0) { _o.Say("No se asignó el controlador"); return; }
         _m?.Reconnect();
     }

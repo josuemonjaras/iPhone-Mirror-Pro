@@ -34,7 +34,7 @@
     <TextBlock Style="{StaticResource H}" Text="Atajos"/>
     <TextBlock Style="{StaticResource N}" Text="F11 o doble clic: pantalla completa  ·  Esc: salir  ·  M: silenciar  ·  ↑ ↓: volumen  ·  Ctrl+1 / Ctrl+2: monitor  ·  Ctrl+R: reconectar  ·  Ctrl+T: control con el ratón. Con el control activo, el doble clic va al iPhone."/>
     <TextBlock Style="{StaticResource H}" Text="Acerca de"/>
-    <TextBlock Style="{StaticResource N}" Text="iPhone Mirror Pro 1.3.0. La imagen y el sonido se procesan en este PC y no se guardan; no hay telemetría. Solo si activas el control con el ratón se usa Internet, con tu permiso, para descargar el componente de desarrollador y pedir su firma a Apple. Software libre bajo licencia GPL-3.0; incluye el motor de iPhoneMirror (RayrenSX), libusb y pymobiledevice3."/>
+    <TextBlock Style="{StaticResource N}" Text="iPhone Mirror Pro 1.3.1. La imagen y el sonido se procesan en este PC y no se guardan; no hay telemetría. Solo si activas el control con el ratón se usa Internet, con tu permiso, para descargar el componente de desarrollador y pedir su firma a Apple. Software libre bajo licencia GPL-3.0; incluye el motor de iPhoneMirror (RayrenSX), libusb y pymobiledevice3."/>
     <Button x:Name="Folder" Content="Abrir carpeta de registros" HorizontalAlignment="Left" Margin="0,4"/>
   </StackPanel></ScrollViewer>
 </Window>

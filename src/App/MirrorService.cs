@@ -5,7 +5,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 namespace IMP;
 
-enum Phase { Iniciando, ServicioApple, SinIphone, SinConfianza, Listo, Conectando, Transmitiendo, FaltaControlador, FaltaUsbDk, Error }
+enum Phase { Iniciando, ServicioApple, SinIphone, SinRespuesta, SinConfianza, Listo, Conectando, Transmitiendo, FaltaControlador, FaltaUsbDk, Error }
 
 sealed record Snapshot(Phase Phase, string Title, string Detail)
 {
@@ -57,9 +57,14 @@ sealed class MirrorService(Settings settings, nint video)
     string ModelName() => _dev is not { } d ? "" : (string.IsNullOrWhiteSpace(d.Name) ? "iPhone" : d.Name) is var n && Models.TryGetValue(d.ProductType ?? "", out var m) ? (n == m ? m : $"{n} ({m})") : n;
     static readonly Dictionary<string, string> Models = new()
     {
-        ["iPhone18,4"] = "iPhone Air", ["iPhone18,3"] = "iPhone 17", ["iPhone18,1"] = "iPhone 17 Pro", ["iPhone18,2"] = "iPhone 17 Pro Max",
+        ["iPhone18,4"] = "iPhone Air", ["iPhone18,5"] = "iPhone 17e", ["iPhone18,3"] = "iPhone 17", ["iPhone18,1"] = "iPhone 17 Pro", ["iPhone18,2"] = "iPhone 17 Pro Max",
         ["iPhone17,3"] = "iPhone 16", ["iPhone17,4"] = "iPhone 16 Plus", ["iPhone17,1"] = "iPhone 16 Pro", ["iPhone17,2"] = "iPhone 16 Pro Max", ["iPhone17,5"] = "iPhone 16e",
         ["iPhone15,4"] = "iPhone 15", ["iPhone15,5"] = "iPhone 15 Plus", ["iPhone16,1"] = "iPhone 15 Pro", ["iPhone16,2"] = "iPhone 15 Pro Max",
+        ["iPhone14,7"] = "iPhone 14", ["iPhone14,8"] = "iPhone 14 Plus", ["iPhone15,2"] = "iPhone 14 Pro", ["iPhone15,3"] = "iPhone 14 Pro Max", ["iPhone14,6"] = "iPhone SE (3.ª gen.)",
+        ["iPhone14,5"] = "iPhone 13", ["iPhone14,4"] = "iPhone 13 mini", ["iPhone14,2"] = "iPhone 13 Pro", ["iPhone14,3"] = "iPhone 13 Pro Max",
+        ["iPhone13,2"] = "iPhone 12", ["iPhone13,1"] = "iPhone 12 mini", ["iPhone13,3"] = "iPhone 12 Pro", ["iPhone13,4"] = "iPhone 12 Pro Max", ["iPhone12,8"] = "iPhone SE (2.ª gen.)",
+        ["iPhone12,1"] = "iPhone 11", ["iPhone12,3"] = "iPhone 11 Pro", ["iPhone12,5"] = "iPhone 11 Pro Max", ["iPhone11,8"] = "iPhone XR", ["iPhone11,2"] = "iPhone XS", ["iPhone11,4"] = "iPhone XS Max", ["iPhone11,6"] = "iPhone XS Max",
+        ["iPhone10,3"] = "iPhone X", ["iPhone10,6"] = "iPhone X", ["iPhone10,1"] = "iPhone 8", ["iPhone10,4"] = "iPhone 8", ["iPhone10,2"] = "iPhone 8 Plus", ["iPhone10,5"] = "iPhone 8 Plus",
     };
 
     void Run()
@@ -78,8 +83,13 @@ sealed class MirrorService(Settings settings, nint video)
                 if (_h != 0) Watch(); else Scan();
             }
         }
+        catch (DllNotFoundException e)
+        {
+            Log.Write("fallo del servicio: " + e.Message); var media = File.Exists(Path.Combine(Environment.SystemDirectory, "mfplat.dll"));
+            Set(Phase.Error, media ? "No se pudo cargar el motor de video" : "Faltan las funciones multimedia de Windows", media ? "Reinstala iPhone Mirror Pro." : "Tu Windows es una edición N. Instala «Media Feature Pack» en Ajustes > Aplicaciones > Características opcionales y reinicia el PC.");
+        }
         catch (Exception e) { Log.Write("fallo del servicio: " + e); Set(Phase.Error, "El motor de video se detuvo", e.Message); }
-        finally { try { Close(); Core.im_shutdown(); } catch (Exception e) { Log.Write("cierre: " + e.Message); } Log.Write("motor cerrado"); }
+        finally { EndPair(); try { Close(); Core.im_shutdown(); } catch (Exception e) { Log.Write("cierre: " + e.Message); } Log.Write("motor cerrado"); }
     }
 
     void ScanOutputs()
@@ -103,28 +113,35 @@ sealed class MirrorService(Settings settings, nint video)
         if (!Lockdown.ServiceUp())
         {
             if (Now - _serviceAsked > 30000) { _serviceAsked = Now; StartAppleService(); }
-            Set(Phase.ServicioApple, "Iniciando el servicio USB de Apple…", "Si no arranca en unos segundos, abre la aplicación «Dispositivos Apple»."); return;
+            if (!AppleUsb.Installed) Set(Phase.ServicioApple, "Falta el componente USB de Apple", "Instala «Dispositivos Apple», gratis en Microsoft Store, o ejecuta otra vez el instalador de iPhone Mirror Pro con Internet.");
+            else Set(Phase.ServicioApple, "Iniciando el servicio USB de Apple…", AppleUsb.StoreApp != null ? "Si no arranca en unos segundos, abre la aplicación «Dispositivos Apple»." : "Si no arranca en unos segundos, reinicia el PC.");
+            return;
         }
         var list = new DeviceInfo[8]; for (var i = 0; i < 8; i++) { list[i].Size = (uint)Marshal.SizeOf<DeviceInfo>(); list[i].Api = Core.Api; }
-        uint n = 8; var known = _dev is { } old && old.Udid.Length > 0 && !string.IsNullOrEmpty(old.OsVersion);
+        uint n = 8; var known = _dev is { } old && old.Udid.Length > 0 && old.PairRecord != 0 && !string.IsNullOrEmpty(old.OsVersion);
         Core.im_refresh_devices_ex(list, ref n, known ? 0 : 1);
         if (n == 0)
         {
             // Reiniciar la conexión USB dura un instante; no se borra el dispositivo a la primera.
             if (++_absent < 3 && _dev != null) return;
-            _dev = null; _battery = null; _failures = _driverTries = 0; _retryAt = 0; _hold = false; _lastBattery = -100000;
+            EndPair(); _pairNext = _noMux = _untrusted = 0; _dev = null; _battery = null; _failures = _driverTries = 0; _retryAt = 0; _hold = false; _lastBattery = -100000;
             if (Now - _pausedAt > 20000) _paused = false; _userStopped = _paused;
-            Set(Phase.SinIphone, "Conecta tu iPhone", "Usa un cable USB-C de datos y desbloquea la pantalla."); return;
+            Set(Phase.SinIphone, "Conecta tu iPhone", "Usa un cable de datos y desbloquea la pantalla."); return;
         }
         _absent = 0; var d = list[0];
         if (known && string.IsNullOrEmpty(d.OsVersion)) { d.OsVersion = _dev!.Value.OsVersion; d.ProductType = _dev.Value.ProductType; d.Name = _dev.Value.Name; }
         if (d.Udid != _serviceUdid) { _serviceUdid = d.Udid; _battery = null; _lastBattery = -100000; _failures = 0; _hold = false; Log.Write($"iPhone detectado modelo={d.ProductType} iOS={d.OsVersion} estado={d.State} emparejado={d.PairRecord}"); }
         _dev = d;
-        if (d.State == ConnectionState.UsbPresentNoMux) { Set(Phase.SinConfianza, "iPhone detectado, esperando respuesta…", "Desbloquéalo. Si aparece «¿Confiar en esta computadora?», toca «Confiar»."); return; }
-        if (d.State == ConnectionState.Connected && d.PairRecord == 0)
+        if (d.State == ConnectionState.UsbPresentNoMux) { if (_noMux == 0) _noMux = Now; Set(Phase.SinRespuesta, "iPhone detectado, esperando respuesta…", Now - _noMux < 6000 ? "Desbloquéalo. Si aparece «¿Confiar en esta computadora?», toca «Confiar»." : "Desenchufa el cable, espera unos segundos y vuelve a enchufarlo con el iPhone desbloqueado."); return; }
+        _noMux = 0;
+        // El iPhone puede dar sus datos antes de que se acepte «Confiar». Activar el video reinicia el USB y haría salir el aviso otra vez.
+        if (d.PairRecord == 0)
         {
-            Set(Phase.SinConfianza, "Desbloquea el iPhone y toca «Confiar»", "Aparecerá el aviso «¿Confiar en esta computadora?». Escribe tu código en el iPhone. Si no aparece, abre «Dispositivos Apple»."); return;
+            // El servicio de Apple suele pedirlo solo; el ayudante espera para no repetir el aviso.
+            if (_untrusted == 0) { _untrusted = Now; _pairNext = Now + 45000; }
+            Set(Phase.SinConfianza, "Desbloquea el iPhone y toca «Confiar»", "Aparecerá el aviso «¿Confiar en esta computadora?». Escribe tu código en el iPhone. Si no aparece, " + (AppleUsb.Classic ? "pulsa el botón o vuelve a conectar el cable." : "abre «Dispositivos Apple».")); PairIfNeeded(d.Udid); return;
         }
+        _untrusted = 0;
         if (_hold || _userStopped || !_s.AutoConnect) ReadBattery(); // al conectar se lee después: activar el video corta esa consulta
         if (_hold) return; // El último mensaje explica qué hacer; no se insiste en bucle.
         if (_userStopped || (!_s.AutoConnect && !_manual)) { Set(Phase.Listo, _paused ? "iPhone en pausa" : $"{ModelName()} listo", "Pulsa «Conectar» para ver la pantalla."); return; }
@@ -132,26 +149,38 @@ sealed class MirrorService(Settings settings, nint video)
         Open(d.Udid);
     }
 
+    long _noMux, _untrusted;
     static void StartAppleService()
     {
         // El agente de la app oficial de Apple levanta el servicio USB local sin mostrar ventana.
         try
         {
+            if (AppleUsb.StoreApp == null) return; // el servicio clásico lo inicia Windows; sin ninguno de los dos no hay qué iniciar
             var alias = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\WindowsApps\AMPDevicesAgent.exe");
             Log.Write("se pide iniciar el servicio USB de Apple");
-            var t = Type.GetTypeFromCLSID(new Guid("054AA48D-7681-4C3C-9554-AE093D8798DB"));
-            try { _agent = Activator.CreateInstance(t!); }
+            try { _agent = Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("054AA48D-7681-4C3C-9554-AE093D8798DB"))!); }
             catch (Exception e) { Log.Write("agente COM: " + e.Message); if (File.Exists(alias)) Process.Start(new ProcessStartInfo(alias) { UseShellExecute = false, CreateNoWindow = true }); }
             for (var i = 0; i < 40; i++) { if (Lockdown.ServiceUp()) { Log.Write("servicio USB de Apple activo"); return; } Thread.Sleep(200); }
-            OpenAppleDevices(true);
+            AppleUsb.Open(true);
         }
         catch (Exception e) { Log.Write("servicio de Apple: " + e.Message); }
     }
     static object? _agent;
-    public static void OpenAppleDevices(bool minimized = false)
+
+    // Con el servicio clásico de Apple no hay ninguna app que pida «Confiar»: lo pide el ayudante.
+    Process? _pair; long _pairNext;
+    public void AskTrust() => Post(() => { _pairNext = 0; _lastScan = -100000; });
+    void PairIfNeeded(string udid)
     {
-        try { Process.Start(new ProcessStartInfo("explorer.exe", @"shell:AppsFolder\AppleInc.AppleDevices_nzyj5cx40ttqa!App") { WindowStyle = minimized ? ProcessWindowStyle.Minimized : ProcessWindowStyle.Normal }); } catch (Exception e) { Log.Write(e.Message); }
+        if (!AppleUsb.Classic || _pair is { HasExited: false } || Now < _pairNext) return; _pairNext = Now + 60000;
+        try
+        {
+            _pair?.Dispose(); var i = new ProcessStartInfo(ControlService.Exe) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true }; i.Environment["PYTHONUTF8"] = "1"; i.ArgumentList.Add(udid); i.ArgumentList.Add("--emparejar");
+            var p = new Process { StartInfo = i }; p.OutputDataReceived += (_, e) => { if (e.Data is not { } l) return; Log.Write("emparejar: " + l); if (l == "rechazado") _pairNext = long.MaxValue; }; p.ErrorDataReceived += (_, _) => { }; p.Start(); p.BeginOutputReadLine(); p.BeginErrorReadLine(); _pair = p;
+        }
+        catch (Exception e) { Log.Write("emparejar: " + e.Message); }
     }
+    void EndPair() { try { if (_pair is { HasExited: false } p) p.Kill(); } catch { } _pair?.Dispose(); _pair = null; }
 
     void Open(string udid)
     {
@@ -295,6 +324,8 @@ sealed class MirrorService(Settings settings, nint video)
         }
         if (k == FailureKind.DeviceDisconnected) { _absent = 2; _retryAt = Now + 1500; Set(Phase.Conectando, "iPhone desconectado", "Se reconectará solo cuando vuelvas a enchufarlo."); return; }
         if (!UsbDkInstalled) { _hold = true; Set(Phase.FaltaUsbDk, "Falta el componente UsbDk", "Es el que activa la pantalla del iPhone por USB. Ejecuta el instalador de iPhone Mirror Pro y marca «UsbDk»."); return; }
+        // LIBUSB_ERROR_OTHER al listar: UsbDk está instalado, pero Windows aún no lo ha enganchado al concentrador USB.
+        if (code == -99) { _hold = true; Set(Phase.Error, "Reinicia el PC para terminar la instalación", "Windows necesita reiniciarse para activar UsbDk, el componente que enciende la pantalla del iPhone por USB."); return; }
         _failures++;
         // Cada intento reinicia el puerto USB del iPhone: tres como máximo.
         if (_failures < 3) { _retryAt = Now + 2500 * _failures; Set(Phase.Conectando, "Reintentando la conexión…", "Desbloquea el iPhone y déjalo en la pantalla de inicio."); return; }
@@ -309,7 +340,7 @@ sealed class MirrorService(Settings settings, nint video)
         };
         Set(Phase.Error, t, $"{d}  (código {code})");
     }
-    static bool UsbDkInstalled => Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\UsbDk") is { } k && Using(k);
+    static bool UsbDkInstalled => File.Exists(Path.Combine(Environment.SystemDirectory, "UsbDkHelper.dll")) && Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\UsbDk") is { } k && Using(k);
     static bool Using(IDisposable d) { d.Dispose(); return true; }
 
     void Close()

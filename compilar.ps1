@@ -21,6 +21,8 @@ Paso 'Control con el raton' { & "$Salida\py\Scripts\pyinstaller.exe" --noconfirm
 Get-ChildItem "$Salida\control\IMPControl" -Recurse -Directory -Filter __pycache__ | Remove-Item -Recurse -Force
 robocopy "$Salida\control\IMPControl" "$app\Control" /MIR /NFL /NDL /NJH /NJS /NP | Out-Null; if ($LASTEXITCODE -ge 8) { throw 'No se pudo copiar Control' }
 Copy-Item "$Salida\motor\src\Core\iPhoneMirror.Core.dll", "$r\motor\third_party\libusb\bin\x64\libusb-1.0.dll", "$Salida\drv\IMPDriver.exe" $app
+# libusb-1.0.dll usa el runtime de Visual C++, que un Windows recién instalado no trae.
+Copy-Item "$app\Control\_internal\VCRUNTIME140.dll" $app
 New-Item -ItemType Directory -Force "$app\Licencias" | Out-Null
 Copy-Item "$r\LICENSE" "$app\Licencias\GPL-3.0.txt"; Copy-Item "$r\motor\third_party\libusb\COPYING" "$app\Licencias\libusb-LGPL-2.1.txt"
 Paso 'Licencias de Python' { & $py "$r\src\Control\licencias.py" "$app\Licencias\control-python.txt" }
