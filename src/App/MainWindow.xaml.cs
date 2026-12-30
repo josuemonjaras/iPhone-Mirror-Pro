@@ -21,7 +21,7 @@ public partial class MainWindow : Window
 
     internal MainWindow(Settings s, bool full)
     {
-        _s = s; _c = new(ControlChanged) { Layout = s.PhoneKeys, Missing = c => _o.Say($"El teclado del iPhone no tiene «{c}»"), PasteFailed = () => _o.Say("El iPhone no aceptó lo copiado") }; _wantFull = full || s.StartFullscreen; InitializeComponent(); Chrome();
+        _s = s; _c = new(ControlChanged) { Layout = s.PhoneKeys, Missing = c => _o.Say($"El teclado del iPhone no tiene «{c}»"), PasteFailed = () => _o.Say("El iPhone no aceptó lo copiado"), Copied = CopyToPc, CopyFailed = big => _o.Say(big ? "Lo copiado en el iPhone es demasiado grande (máximo 40 MB)" : "Lo copiado en el iPhone no es texto ni una imagen") }; _wantFull = full || s.StartFullscreen; InitializeComponent(); Chrome();
         SourceInitialized += OnReady; Loaded += OnLoaded;
         LocationChanged += (_, _) => Follow(); SizeChanged += (_, _) => Follow(); StateChanged += (_, _) => { Root.Margin = WindowState == WindowState.Maximized && !_full ? new(7) : new(0); MaxButton.Content = WindowState == WindowState.Maximized ? "\uE923" : "\uE922"; Follow(); };
         PreviewKeyDown += Keys_Down; MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 2 && !_c.Ready && e.GetPosition(Stage).Y >= 0) { ToggleFull(); e.Handled = true; } };
@@ -156,6 +156,20 @@ public partial class MainWindow : Window
         catch (Exception e) { Log.Write("pegar: " + e.GetType().Name); _o.Say(e is InvalidDataException ? "Son demasiado grandes para pegarlas (máximo 40 MB)" : "No se pudo leer lo copiado en el PC"); }
         return true;
     }
+
+    /// <summary>Deja en Windows lo que se acaba de copiar en el iPhone. Si llegan dos copias seguidas, vale la última.</summary>
+    async void CopyToPc(string line)
+    {
+        var n = ++_copy;
+        try
+        {
+            var c = await Task.Run(() => PcClipboard.Decode(line)); if (n != _copy || _closing) return;
+            await PcClipboard.Write(c); Log.Write($"copiar {(c.Image != null ? "imagen" : "texto")} caracteres={line.Length}");
+            _o.Say(c.Image == null ? "Copiado también en el PC" : c.Pictures > 1 ? $"Copiada en el PC la primera de {c.Pictures} imágenes" : "Imagen copiada también en el PC");
+        }
+        catch (Exception e) { Log.Write("copiar: " + e.GetType().Name); _o.Say(e is NotSupportedException or FileFormatException ? "Windows no puede abrir el formato de esa imagen" : "No se pudo pasar al PC lo copiado en el iPhone"); }
+    }
+    int _copy;
 
     /// <summary>Posición (0 a 1) dentro de la imagen, con el mismo encuadre que usa el motor; fuera de ella puede salirse del rango.</summary>
     Point Spot(MouseEventArgs e) => Spot(e.MouseDevice);

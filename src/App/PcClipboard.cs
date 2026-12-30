@@ -6,7 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 namespace IMP;
 
-/// <summary>Lee lo copiado en Windows para pasarlo al iPhone. Solo se consulta al pulsar Ctrl+V y nunca se guarda en disco.</summary>
+/// <summary>Pasa lo copiado entre Windows y el iPhone. Lo de Windows solo se consulta al pulsar Ctrl+V; nada se guarda en disco.</summary>
 static class PcClipboard
 {
     [DllImport("user32")] static extern uint GetClipboardSequenceNumber();
@@ -49,6 +49,45 @@ static class PcClipboard
         return png.Length < 8_000_000 ? ("public.png", png) : ("public.jpeg", Save(new JpegBitmapEncoder { QualityLevel = 93 }, b));
     }
     static byte[] Save(BitmapEncoder e, BitmapSource b) { e.Frames.Add(BitmapFrame.Create(b)); using var m = new MemoryStream(); e.Save(m); return m.ToArray(); }
+
+    // ---------- Del iPhone a Windows ----------
+    public sealed record Copy(int Pictures, string? Text, BitmapSource? Image, byte[]? Png);
+    public static Copy Decode(string line)
+    {
+        var p = line.Split(' '); string? text = null; BitmapSource? image = null; byte[]? png = null;
+        for (var i = 2; i + 1 < p.Length; i += 2)
+        {
+            var data = Convert.FromBase64String(p[i + 1]);
+            if (p[i] == "public.utf8-plain-text") text = System.Text.Encoding.UTF8.GetString(data).Replace("\r\n", "\n").Replace("\n", "\r\n").Replace("\0", "");
+            else { image = Open(data, p[i] == "public.heic"); if (p[i] == "public.png") png = data; }
+        }
+        return new(int.Parse(p[1]), text, image, png);
+    }
+    static BitmapSource Open(byte[] data, bool heic)
+    {
+        var f = BitmapFrame.Create(new MemoryStream(data), BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        // Las fotos del iPhone se guardan tumbadas con una marca de giro; el portapapeles de Windows no la conoce.
+        var turn = 1; if (!heic) try { turn = Convert.ToInt32((f.Metadata as BitmapMetadata)?.GetQuery("System.Photo.Orientation") ?? 1); } catch (Exception e) when (e is NotSupportedException or ArgumentException or InvalidOperationException) { }
+        BitmapSource b = new FormatConvertedBitmap(f, PixelFormats.Bgra32, null, 0);
+        if (turn is > 1 and <= 8)
+        {
+            var m = Matrix.Identity; if (turn is 2 or 4 or 5 or 7) m.Scale(-1, 1); // los pares reflejados se giran después
+            m.Rotate(turn switch { 3 or 4 => 180, 6 or 7 => 90, 5 or 8 => 270, _ => 0 }); b = new TransformedBitmap(b, new MatrixTransform(m));
+        }
+        // Lo transparente se pone sobre blanco: muchos programas lo pintarían de negro.
+        int w = b.PixelWidth, h = b.PixelHeight, s = w * 4; var px = new byte[checked(s * h)]; b.CopyPixels(px, s, 0);
+        for (var i = 0; i < px.Length; i += 4) if (px[i + 3] is var a && a < 255) { for (var c = 0; c < 3; c++) px[i + c] = (byte)((px[i + c] * a + 255 * (255 - a)) / 255); px[i + 3] = 255; }
+        var r = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgr32, null, px, s); r.Freeze(); return r;
+    }
+    /// <summary>Lo escrito aquí ya está en el iPhone, así que no cuenta como algo nuevo que pegar allí.</summary>
+    public static async Task Write(Copy c)
+    {
+        var o = new DataObject(); if (c.Text != null) o.SetText(c.Text); if (c.Image != null) o.SetImage(c.Image); if (c.Png != null) o.SetData("PNG", new MemoryStream(c.Png), false);
+        for (var i = 0; ; i++)
+            try { Clipboard.SetDataObject(o, true); break; }
+            catch (COMException) when (i < 15) { await Task.Delay(60); } // otro programa lo tiene abierto
+        MarkSeen();
+    }
 
     /// <summary>Los tipos vacíos se convierten a PNG porque no todas las apps del iPhone los aceptan.</summary>
     static readonly Dictionary<string, string> Types = new(StringComparer.OrdinalIgnoreCase)

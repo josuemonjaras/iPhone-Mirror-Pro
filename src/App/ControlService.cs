@@ -38,7 +38,7 @@ sealed class ControlService(Action<ControlState, string> changed)
     void Post(Process p, Action a) => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => { if (_p == p) a(); });
     void Line(string l)
     {
-        switch (l.Split(' ')[0])
+        switch (l.Split(' ', 2)[0])
         {
             case "listo": Set(ControlState.Listo); break;
             case "preparando": Set(ControlState.Preparando); break;
@@ -47,6 +47,9 @@ sealed class ControlService(Action<ControlState, string> changed)
             case "nodisponible": Set(ControlState.NoDisponible); break;
             case "permiso": Set(ControlState.FaltaPermiso); break;
             case "nopegado": Log.Write("control: " + l); PasteFailed?.Invoke(); break;
+            case "copiado": Copied?.Invoke(l); break;
+            case "nocopiado": Log.Write("control: " + l); CopyFailed?.Invoke(l.EndsWith("grande")); break;
+            case "portapapeles": Log.Write("control: " + l); break;
             case "error": Set(ControlState.Error, l.Length > 6 ? l[6..] : ""); break;
         }
     }
@@ -74,6 +77,9 @@ sealed class ControlService(Action<ControlState, string> changed)
     /// <summary>Deja los elementos en el portapapeles del iPhone y pulsa Comando+V allí cuando ya han llegado.</summary>
     public void Paste(IEnumerable<(string uti, byte[] data)> items) => Send("v " + string.Join(' ', items.Select(i => i.uti + " " + Convert.ToBase64String(i.data))));
     public Action? PasteFailed { get; set; }
+    /// <summary>Se copió algo en el iPhone: «copiado», número de imágenes y parejas de tipo y contenido en base64.</summary>
+    public Action<string>? Copied { get; set; }
+    public Action<bool>? CopyFailed { get; set; }
 
     // ---------- Teclado ----------
     readonly SortedSet<int> _mods = [], _sent = []; readonly Dictionary<int, int> _pressed = [];

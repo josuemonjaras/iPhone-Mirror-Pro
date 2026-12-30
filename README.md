@@ -19,7 +19,7 @@ Pulsa **F11** para entrar en pantalla completa y **Esc** para salir. Usa **Ctrl+
 
 Con el **control** activo (**Ctrl+T**), el ratón toca y desliza en el iPhone y el teclado del PC escribe en él. Es opcional: requiere el Modo de desarrollador del iPhone, que reduce parte de su protección, y un componente de Apple que la app descarga con tu permiso. Aparte de la instalación, es lo único que usa Internet, y envía a Apple identificadores del chip del iPhone para obtener su firma.
 
-Con el control activo, **Ctrl+V** pega en el iPhone la imagen, los archivos de imagen o el texto copiados en Windows. iOS puede pedir permiso cada vez.
+Con el control activo, **Ctrl+V** pega en el iPhone la imagen, los archivos de imagen o el texto copiados en Windows. iOS puede pedir permiso cada vez. Lo que copies en el iPhone (texto, enlaces o una imagen) queda listo para pegar en Windows, contraseñas incluidas; no se guarda en ningún archivo.
 
 El video protegido (DRM) no se muestra en la ventana. El botón **▶** pausa el iPhone y abre el servicio oficial en Microsoft Edge.
 
